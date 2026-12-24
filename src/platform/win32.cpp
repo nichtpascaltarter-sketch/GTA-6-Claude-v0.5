@@ -306,7 +306,12 @@ void initLog(bool append) {
         parseCommandLine();
         // User data dir + log
         std::string dir = userDataDir();
-        g_logFile = fopen((dir + "log.txt").c_str(), append ? "a" : "w");
+        std::string path = dir + "log.txt";
+        if (!append) {   // emptied, unless another Neon Tide still writes it (one waits behind Borderline or builds an update)
+            HANDLE f = CreateFileA(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        }
+        g_logFile = fopen(path.c_str(), "a");   // (each line at the end: two games never write over each other)
         LOG("Neon Tide starting (version %s, commit %s). Data dir: %s", NT_VERSION, NT_COMMIT, dir.c_str());
         return;
     }

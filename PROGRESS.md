@@ -478,7 +478,26 @@ Everything (code, models, textures, animation, audio, music, voices, map) is gen
   `tests/updater/update_logic_test.cpp` (real compare / commit-list fixtures, toolchain choice, command lines and
   environment, archive and exe checks); `--update-url URL` (one server for API and archive, http only to this
   machine) with `--update-test` runs install-or-build without a window; `--viewer menu` shots named
-  `..updcheck/updget/updunpack/updbuild/updready/updfail/updtools` (`updlong`: long titles).
+  `..updcheck/updget/updunpack/updbuild/updready/updfail/updtools/updnext` (`updlong`: long titles).
+- The handover to Borderline (since 2026-12-24, README "Borderline takes over"): `handOver` in updater.cpp runs in
+  `beforeStart` after `installPending`, so an installed update hands over in the same start. The contract is the record
+  `%LOCALAPPDATA%\Borderline\install.json` (`Successor` in update_logic.h: product, version, commit, replaces, root, exe,
+  exe_size, exe_sha256, files), which the publish step of Borderline's own PC tools (branch `dev`,
+  `Tools/pc/steps/publish.ps1`) deletes before it touches a build and writes last. Only `"replaces": ["NeonTide"]` hands
+  over. `findSuccessor` checks it (at the start every size and the program's SHA-256; for the menu every 5 s only the
+  program's size). The process waits behind Borderline, then runs its update check, so the handover itself stays up to
+  date (a Neon Tide with a window stops that build through the event `Local\NeonTide-update-stop` when the setting goes off
+  or a benchmark starts); a second start only brings Borderline's window to the front (mutex `Local\NeonTide-handover`).
+  A build is known by the SHA-256 of its record (`successorKey`): Unreal's starter exe is the same in every build. Notes in
+  `updates\`: `borderline_failed.txt` (that build did not start: not tried again by itself; an error counts for 60 s, or for
+  10 min while the build has never closed well, because Unreal's crash box keeps the process alive) and
+  `borderline_started.txt` (the first-time message was shown; it holds the build that closed well last). Main menu:
+  `UPD_SUCCESSOR`; "Start Borderline" restarts with `NEONTIDE_HANDOVER=1`, which tries a failed build again; `0` stands for
+  Shift, read first in `beforeStart` and passed on when an update installs. Unreal's packaged root exe waits for the game
+  and returns its exit code, so waiting on it is enough.
+- Test: `tests/updater/handover_test.cpp` (the driver is also the stand-in Borderline.exe) runs the real exe with
+  `--handover-test` and with usual starts, and goes through update, restart and handover with a copy of the exe that has
+  another commit as the older build (or a real older one). CI runs it on Windows after the build; it takes about 2 minutes.
 
 ## Backlog (after the current agent wave)
 - Characters realism pass 3 (faces, skin, hands at close range): next agent slot that frees up.

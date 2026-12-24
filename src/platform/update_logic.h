@@ -1,7 +1,8 @@
 // Updater logic that needs no operating system (tested natively by tests/updater/update_logic_test.cpp): a small JSON
 // reader, GitHub's compare and commit-list answers, the pull requests merged since a commit, the choice of C++
 // toolchain, the build and unpack commands with their environment, the checks of a downloaded archive and of a built
-// exe, the URL rules, the pending-update record and the bundled compiler's footer and record (with a portable SHA-256).
+// exe, the URL rules, the pending-update record, the record of the Borderline build that takes Neon Tide's place, and
+// the bundled compiler's footer and record (with a portable SHA-256).
 // Downloads, processes and the install are in updater.cpp.
 #pragma once
 #include <cstddef>
@@ -194,6 +195,52 @@ bool pendingFromJson(const std::string& text, PendingInfo& out);
 // updates\<sha>\failed.txt: a build of that commit failed with this toolchain (not tried again with the same one)
 std::string failedRecord(const std::string& toolchain, const std::string& why);
 std::string failedToolchain(const std::string& record);   // "" when unreadable
+
+// ------------------------------------------------------------------------------------------------------------------
+// The handover (README: Borderline takes over): Borderline is the game that takes Neon Tide's place. It is built on the
+// player's PC, and a build that is ready there has a record, <local app data>\Borderline\install.json, which Borderline's
+// own tools write last, once every file is in place:
+//   {"product": "Borderline", "version": "0.1.0", "commit": "<40 digits>", "replaces": ["NeonTide"],
+//    "root": "D:\\Borderline\\Builds\\Latest", "exe": "Borderline.exe", "exe_size": 1, "exe_sha256": "<64 digits>",
+//    "files": [{"path": "Borderline\\Binaries\\Win64\\Borderline.exe", "size": 1}]}
+// Neon Tide starts that build in its own place only when "replaces" names it, so a build that is not meant for players
+// yet can have a record too.
+struct SuccessorFile {
+    std::string path;   // under root
+    long long size = -1;
+};
+struct Successor {
+    std::string version;     // printable, "" when it has none
+    std::string commit;      // "" when it has none
+    std::string root;        // the build's folder, "D:\...", without a backslash at its end
+    std::string exe;         // under root
+    long long exeSize = -1;
+    std::string exeSha256;
+    std::vector<SuccessorFile> files;   // the build's files: each must be there with its size
+    std::string recordSha256;           // the record's own text: which build this is (successorKey)
+    bool replaces = false;   // it is meant to take Neon Tide's place
+};
+// Reads the record; false with `why` when it is not one, or names a file that is not inside the build's folder
+bool successorFromJson(const std::string& text, Successor& out, std::string* why = nullptr);
+// A folder on a drive of this PC ("D:\Games\X"), and a path that stays inside the folder it belongs to (no drive, no
+// "..", no leading backslash, no character a Windows file name cannot have). Both expect backslashes.
+bool driveFolderValid(const std::string& path);
+bool insidePathValid(const std::string& path);
+// "0.1.0 (1a2b3c4)", the version alone, the commit alone, or "without a version"
+std::string successorLabel(const Successor& s);
+// Which build this is, for the note below: its record's SHA-256 (two builds can have the same commit, and Unreal's small
+// starter exe is the same in all of them; the record lists every file's size)
+std::string successorKey(const Successor& s);
+// <data folder>\updates\borderline_failed.txt: this Borderline build did not start (it is not tried again by itself; a
+// newer build is)
+std::string successorFailedRecord(const Successor& s, const std::string& why);
+bool successorFailedMatches(const std::string& record, const Successor& s, std::string* why = nullptr);
+// How long an error at its end still means that the build did not start: one minute, and ten for a build that has never
+// closed well on this PC. (Unreal shows a crash in a box, and its process lives until the player closes that box; a game
+// that hangs lives until the player ends it.)
+unsigned long successorStartMs(bool ranWell);
+// The exit code of an error (a player who leaves ends the game with 0, and Windows has a code of its own when it shuts down)
+bool successorEndedBadly(unsigned long exitCode);
 
 // ------------------------------------------------------------------------------------------------------------------
 // The bundled compiler (README: The bundled compiler): `build.bat bundle` packs what build.bat's MinGW branch needs

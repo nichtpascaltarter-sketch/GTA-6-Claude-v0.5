@@ -23,6 +23,8 @@ WASAPI, and WinHTTP and BCrypt for updates) and the compiler's standard library.
 - The game keeps itself up to date by building GitHub's newest source on your PC (see [Updates](#updates)). The
   update installs the next time you start the game, or right away with **Restart now** in the main menu. Settings >
   Gameplay > Automatic Updates turns this off, and so does starting the game with `--no-update`.
+- **Borderline**, the game that follows Neon Tide, takes its place by itself once a build of it is ready on your PC
+  (see [Borderline takes over](#borderline-takes-over)).
 
 ## Building
 
@@ -69,6 +71,30 @@ source on your PC; open or unmerged pull requests are never built.
   `main` is. Old update folders are removed. A build without a commit (`unknown`) updates to `main`'s newest once. A
   build is not updated when it is already at `main`'s newest commit, ahead of `main`, on another branch, or built from
   a commit GitHub does not know.
+
+### Borderline takes over
+
+Borderline is the Unreal Engine game that replaces Neon Tide. Its builds are made on your PC (its source is on the
+branch `dev`), too large to come through GitHub. An updated Neon Tide looks for one at every start, and there is
+nothing to set up:
+
+- No build that is ready for players: Neon Tide starts as always.
+- A build is ready: starting `NeonTide.exe` opens Borderline. The first time, a message says so. Neon Tide opens no
+  window, waits until you close Borderline and then looks for its own updates as usual.
+- A build became ready while you play Neon Tide: the main menu shows **Borderline is ready** with **Start Borderline**,
+  and the next start opens it by itself. This takes the place of the update steps in the main menu; Neon Tide's own
+  updates still build in the background and install at the next start.
+- Borderline does not start: a message says so and Neon Tide opens instead. That build is not tried again by itself, only
+  with **Start Borderline** in the main menu; the next one is. "Does not start" means that Windows refuses it, or that it
+  ends with an error in its first minute; for a build that has never closed without an error, in its first ten minutes.
+- Borderline ends with an error later: a message says how to open Neon Tide instead.
+- **To play Neon Tide again**, click its icon once, then hold Shift and double-click it (on the taskbar: hold Shift and
+  click it), or start it with `--neon-tide`. With Settings > Gameplay > Automatic Updates off, Borderline never takes
+  over. Neon Tide and its saves stay where they are.
+
+"Ready" means that Borderline's build tools wrote `%LOCALAPPDATA%\Borderline\install.json`, which they do last, and that
+everything it lists is there: every file with its size, and the program with its SHA-256. A build that is not meant for
+players yet has a record without `"replaces": ["NeonTide"]`, and Neon Tide leaves it alone.
 
 ### The bundled compiler
 
@@ -185,6 +211,10 @@ times to `%LOCALAPPDATA%\NeonTide\benchmark.txt`. Options: `--quality 0..3`, `--
   installs a built update, or else checks, downloads, builds and verifies one, without opening a window, then exits
   (0 done, 1 no update, 2 not built). `--update-bundled` builds updates with the bundled compiler even when another
   one is installed. Other automated runs (`--autotest`, `--benchmark`, `--shot` ...) never update.
+- Borderline: `--neon-tide` starts Neon Tide even when a Borderline build is ready. `--handover-test` does only the
+  handover, without messages, then exits (0 Borderline ran or runs already, 1 Neon Tide would start, 2 Borderline did
+  not start). With `--datadir` the record is `<dir>\Borderline\install.json`. `tests/updater/handover_test.cpp` checks it
+  end to end.
 - Native test harnesses live in `tests/` (vehicle physics, animation, audio, wildlife, transit, graphics layer,
   updater logic), plus `tools/worldcheck.cpp` for world data.
 
