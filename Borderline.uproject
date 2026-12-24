@@ -1,0 +1,20 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "Games",
+	"Description": "An open-world crime game in New York and Miami",
+	"Modules": [
+		{ "Name": "Borderline", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine" ] },
+		{ "Name": "BorderlineEditor", "Type": "Editor", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "GeometryScripting", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "ModelContextProtocol", "Enabled": false },
+		{ "Name": "AllToolsets", "Enabled": false },
+		{ "Name": "Fab", "Enabled": false }
+	],
+	"TargetPlatforms": [ "Windows" ]
+}

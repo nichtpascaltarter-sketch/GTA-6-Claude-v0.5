@@ -44,3 +44,20 @@ BL_TEST(time_game_clock) {
     c.advance(-5.0);
     BL_NEAR(c.unix, before, 0.0);
 }
+
+BL_TEST(times_as_text) {
+    bl::DateTime t;
+    BL_EXPECT(bl::readDateTime("2026-10-20 22:30", t));
+    BL_EXPECT(t.date == (bl::Date{2026, 10, 20}) && t.hour == 22 && t.minute == 30 && t.second == 0.0);
+    BL_EXPECT(bl::writeDateTime(t) == "2026-10-20 22:30");
+    BL_EXPECT(bl::readDateTime("2028-02-29", t) && t.hour == 0 && t.date.day == 29);
+    BL_EXPECT(bl::readDateTime("2026-01-02 03:04:05", t) && t.second == 5.0);
+    BL_EXPECT(bl::writeDateTime(t) == "2026-01-02 03:04");
+    const bl::DateTime before = t;
+    for (const char* no : {"", "2026-10-20 24:00", "2026-10-20 22:60", "2026-13-01", "2026-00-10", "2026-02-29", "2026-04-31 10:00",
+                           "2026-10-00", "2026-10-20T22:30", "2026-10-20 22:3", "26-10-20 22:30", "2026-10-20 22:30:60", "2026/10/20", " 2026-10-20",
+                           "2026-10-20 22:30 ", "-026-10-20", "2026-1a-20"}) {
+        BL_EXPECT(!bl::readDateTime(no, t));
+    }
+    BL_EXPECT(t.date == before.date && t.hour == before.hour);   // (a wrong text changes nothing)
+}

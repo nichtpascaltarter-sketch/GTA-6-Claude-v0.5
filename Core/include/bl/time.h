@@ -35,6 +35,10 @@ double unixFromEastern(const DateTime& t);
 // Seconds since midnight on the clock on the wall, 0 to 86400
 double secondsOfDay(const DateTime& t);
 
+// "2026-10-20 22:30", also with seconds or the date alone. False when the text is anything else or no real time.
+bool readDateTime(std::string_view text, DateTime& t);
+std::string writeDateTime(const DateTime& t);   // to the minute, for every year from 0 to 9999
+
 // Seasons for looks and shops: the meteorological ones, whole months
 enum class Season : u8 { Winter = 0, Spring, Summer, Autumn };
 Season seasonOf(const Date& d);

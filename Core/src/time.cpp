@@ -53,6 +53,39 @@ i32 weekday(const Date& d) {
 
 double secondsOfDay(const DateTime& t) { return t.hour * 3600.0 + t.minute * 60.0 + t.second; }
 
+bool readDateTime(std::string_view text, DateTime& t) {
+    // The pattern: 0 is a digit, everything else stands for itself
+    static constexpr std::string_view kPattern = "0000-00-00 00:00:00";
+    if (text.size() != 10 && text.size() != 16 && text.size() != 19) return false;
+    std::array<i32, 6> n{};
+    std::size_t part = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (kPattern[i] != '0') {
+            if (text[i] != kPattern[i]) return false;
+            ++part;
+        } else {
+            if (text[i] < '0' || text[i] > '9') return false;
+            n[part] = n[part] * 10 + (text[i] - '0');
+        }
+    }
+    if (n[2] < 1 || n[2] > daysInMonth(n[0], n[1]) || n[3] > 23 || n[4] > 59 || n[5] > 59) return false;
+    t = {{n[0], n[1], n[2]}, n[3], n[4], static_cast<double>(n[5])};
+    return true;
+}
+
+std::string writeDateTime(const DateTime& t) {
+    std::string s = "0000-00-00 00:00";
+    const auto put = [&s](std::size_t at, std::size_t digits, i32 v) {
+        for (std::size_t i = digits; i-- > 0; v /= 10) s[at + i] = static_cast<char>('0' + v % 10);
+    };
+    put(0, 4, clampTo(t.date.year, 0, 9999));
+    put(5, 2, t.date.month);
+    put(8, 2, t.date.day);
+    put(11, 2, t.hour);
+    put(14, 2, t.minute);
+    return s;
+}
+
 double unixFromUtc(const DateTime& t) { return static_cast<double>(daysFromDate(t.date)) * kDay + secondsOfDay(t); }
 
 DateTime utcFromUnix(double unix) {
