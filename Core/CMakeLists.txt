@@ -14,7 +14,8 @@ file(GLOB BL_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 file(GLOB BL_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
 add_executable(core_tests ${BL_SOURCES} ${BL_TESTS})
 target_include_directories(core_tests PRIVATE include)
-target_compile_definitions(core_tests PRIVATE BL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Data")
+target_compile_definitions(core_tests PRIVATE BL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Data"
+  BL_PLANS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../Tests/plans")
 if(MSVC)
   # as Unreal builds it: no exceptions, no RTTI, warnings are errors
   target_compile_options(core_tests PRIVATE /W4 /WX /utf-8 /GR- /EHs-c- /wd4530 /wd4577)

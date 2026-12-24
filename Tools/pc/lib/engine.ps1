@@ -105,12 +105,14 @@ $platform  </WindowsPlatform>
 }
 
 function Get-OpenEditors {
-    # Unreal programs of this engine or this project that run now, whoever started them
+    # Unreal programs of this engine or this project that run now, whoever started them. A game that somebody plays from
+    # Builds\Latest does not count: it holds no file that building needs, and only the step publish waits for its end.
     param([Parameter(Mandatory)][string]$Root, [string]$Engine)
     @(Get-Process -Name 'UnrealEditor*', 'Borderline*', 'LiveCodingConsole' -ErrorAction SilentlyContinue | Where-Object {
             $p = $null
             try { $p = $_.Path } catch { }
-            $p -and (($Engine -and $p.StartsWith("$Engine\", 'OrdinalIgnoreCase')) -or $p.StartsWith("$Root\", 'OrdinalIgnoreCase'))
+            $p -and -not $p.StartsWith("$Root\Builds\Latest\", 'OrdinalIgnoreCase') -and
+            (($Engine -and $p.StartsWith("$Engine\", 'OrdinalIgnoreCase')) -or $p.StartsWith("$Root\", 'OrdinalIgnoreCase'))
         })
 }
 

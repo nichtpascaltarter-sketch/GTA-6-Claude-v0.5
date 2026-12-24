@@ -46,11 +46,13 @@ function Add-TestJob { param($World, [string]$Name, $Job) Write-Json (Join-Path 
 
 function Invoke-Look {
     # One look of the runner. Returns its exit code; $script:Said holds what it wrote.
-    param($World)
+    param($World, [hashtable]$Environment = @{}, [int]$Seconds = 240)
+    $with = $Environment.Clone()
+    $with.BL_TEST_RUNNER = "$PID-$($World.pc.GetHashCode())"
     $log = Join-Path $World.pc '..\look.log'
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
     $r = Invoke-Program -Program $Shell -Arguments '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $World.pc 'Tools\pc\run_jobs.ps1'), '-Once' `
-        -Log ([IO.Path]::GetFullPath($log)) -Seconds 240 -Directory $World.pc -Environment @{ BL_TEST_RUNNER = "$PID-$($World.pc.GetHashCode())" }
+        -Log ([IO.Path]::GetFullPath($log)) -Seconds $Seconds -Directory $World.pc -Environment $with
     $script:Said = Read-Text $log
     $r.ExitCode
 }

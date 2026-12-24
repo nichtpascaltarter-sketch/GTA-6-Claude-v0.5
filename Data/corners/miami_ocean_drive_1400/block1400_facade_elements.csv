@@ -1,0 +1,69 @@
+building,element,x_from_south_m,x_to_m,z_above_sidewalk_from_m,z_to_m,note
+1420,3F left window pair A,0.32,2.16,8.74,10.25,
+1420,3F window B,3.81,5.56,8.71,10.24,
+1420,3F stair window,7.98,8.58,9.32,10.28,
+1420,3F right window,10.18,11.9,8.72,10.3,
+1420,3F yellow panel,-0.12,6.26,8.16,10.31,
+1420,2F yellow panel,-0.12,6.26,5.12,7.23,
+1420,2F window A,0.34,2.18,5.64,7.19,
+1420,2F window B,3.82,5.61,5.64,7.18,
+1420,2F stair window,7.98,8.57,6.27,7.17,
+1420,2F right window,10.21,11.99,5.64,7.17,
+1420,disc 1 (small ring),0.97,1.49,11.31,11.85,
+1420,disc 6 (small ring),5.29,5.79,11.3,11.84,
+1420,large yellow disc,6.58,7.61,11.04,12.18,
+1420,ribbed yellow band,8.65,9.21,10.39,10.51,vertical element; only its width and position are measured here
+1420,blue strip with track relief,7.95,8.61,10.39,10.51,vertical element; only its width and position are measured here
+1420,horizontal blue strip,-0.0,6.7,12.42,13.12,
+1420,crest top,6.71,8.04,13.07,13.71,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1420,speed lines right top,9.25,12.28,11.58,12.0,
+1420,lines under 3F right window,9.26,12.3,7.78,8.63,
+1420,blue line above sign band,-0.06,12.36,4.58,4.73,
+1420,yellow sign band,-0.06,12.29,3.67,4.65,
+1420,eyebrow 3F left (edge; nearer),-0.75,6.24,10.29,10.76,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1420,eyebrow 3F right (edge; nearer),9.51,12.99,10.31,10.76,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1420,pier left,-0.11,1.05,0.98,3.52,
+1420,pier right,11.43,12.34,0.88,3.47,
+1420,sign letters (to be replaced),3.93,8.05,3.62,4.34,
+1424,3F left window (4 lights),0.29,2.84,8.66,10.16,
+1424,3F centre window L,4.97,5.87,8.71,10.19,
+1424,3F centre window R,6.72,7.64,8.69,10.17,
+1424,3F right window,9.72,12.24,8.69,10.17,
+1424,2F left window,0.33,2.80,5.58,7.03,
+1424,2F centre window,5.04,7.57,5.59,7.07,
+1424,2F right window,9.78,12.26,5.58,7.07,
+1424,left wing / centre field step,-0.00,3.06,10.53,12.6,
+1424,centre field,3.07,9.55,10.49,13.0,
+1424,turquoise strip left,4.07,4.45,10.03,11.51,vertical element; only its width and position are measured here
+1424,turquoise strip right,8.16,8.55,10.0,11.48,vertical element; only its width and position are measured here
+1424,central fin,6.02,6.64,10.02,12.57,vertical element; only its width and position are measured here
+1424,fin top (nearer than wall),6.04,6.67,16.29,16.51,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1424,coral lines group (7 rows),4.90,7.72,10.45,12.5,
+1424,three short lines left,4.07,4.46,11.65,12.21,
+1424,disc left,1.05,2.01,11.01,11.97,
+1424,disc right,10.57,11.52,11.01,11.97,
+1424,eyebrow 3F left (edge),-0.66,3.06,10.14,10.56,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1424,eyebrow 2F left (edge),-0.67,3.04,7.06,7.43,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1424,eyebrow 2F centre (edge),4.70,7.90,7.06,7.43,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1424,stepped name panel,3.81,8.76,3.87,4.57,
+1430,3F ribbon window,-0.06,12.48,8.79,9.88,
+1430,2F ribbon window,-0.08,12.57,5.61,7.0,
+1430,one bay 3F,4.58,5.60,8.74,9.86,
+1430,stone panel top,3.27,9.06,10.16,14.01,
+1430,stone panel 2F-3F,3.25,9.08,7.06,8.42,
+1430,stone panel over canopy,3.23,9.07,4.1,5.2,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1430,glass-block T head,5.13,7.30,13.97,14.78,
+1430,glass-block T stem,5.65,6.76,11.97,14.0,
+1430,white shoulders,3.32,9.09,13.93,14.71,
+1430,cap,4.90,7.55,14.75,15.17,
+1430,fin 1,1.06,1.19,10.24,11.75,
+1430,fin 2,2.18,2.30,10.22,11.73,
+1430,fin 3,10.14,10.17,10.25,11.76,vertical element; only its width and position are measured here
+1430,fin 4,11.29,11.31,10.23,11.76,vertical element; only its width and position are measured here
+1430,ledge above 3F window (edge),-0.22,12.63,9.74,10.26,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1430,ledge below 3F window (edge),-0.17,12.65,8.31,8.87,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1430,canopy edge,-0.85,13.36,3.54,4.21,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1430,awning left,0.18,4.93,2.55,3.75,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1430,awning right,7.54,12.31,2.58,3.73,front edge lies nearer to the camera than the wall; height reads up to 5 % too high
+1430,door,5.28,6.98,0.5,2.5,
+1430,door transom,5.32,6.99,2.55,3.49,

@@ -15,7 +15,7 @@ In order. Each item has the check that ends it. Fewer than ten left: review the 
 
 ## M1 Two perfect corners
 
-6. **Choose the two corners** from map data and photos: about 60 x 60 m each. *Check: a page per corner with its real measures,
+6. **Confirm the two corners**: Water and Dover Street, and the 1400 block of Ocean Drive (`docs/research`), about 60 x 60 m each. *Check: a page per corner with its real measures,
    light, materials and at least five photo links.*
 7. **Map data** for both corners, cleaned: roadbeds, kerbs, sidewalks, footprints, heights, terrain, trees, street furniture.
    *Check: overlay with the real map, measures within 20 cm; terms and credits in `docs/ASSETS.csv`.*

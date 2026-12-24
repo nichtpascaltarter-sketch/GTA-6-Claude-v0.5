@@ -1,1 +1,5 @@
 name,kind,link,author,licence,used for,added
+New York City Open Data (buildings, kerbs, roadbeds, sidewalks, trees, street signs) at Water and Dover Street,dataset,https://opendata.cityofnewyork.us/,City of New York,no restrictions on use (NYC Open Data terms),Data/corners/nyc_dover_water/corner_dover_water_local_m.json,2026-12-24
+NYC lidar terrain 2017 at Water and Dover Street,dataset,https://coast.noaa.gov/dataviewer/,City of New York and NOAA,no access constraints; credit given,Data/corners/nyc_dover_water/corner_dover_water_ground_1m.json,2026-12-24
+OpenStreetMap extract at Water and Dover Street,dataset,https://www.openstreetmap.org/copyright,OpenStreetMap contributors,Open Database License 1.0 (credit; share-alike for databases: keep it in its own file),Data/corners/nyc_dover_water/corner_dover_water_osm_local_m.json,2026-12-24
+Measures of the 1400 block of Ocean Drive (own measurements from public lidar and photos),dataset,docs/research/miami-data.md,own work from NOAA 2021 and USGS 2024 lidar,sources and their terms in Data/corners/miami_ocean_drive_1400/SOURCES.csv,Data/corners/miami_ocean_drive_1400,2026-12-24

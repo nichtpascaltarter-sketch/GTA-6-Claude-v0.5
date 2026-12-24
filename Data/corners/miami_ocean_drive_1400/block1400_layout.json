@@ -1,0 +1,300 @@
+{
+ "note": "Measured layout of the 1400 block of Ocean Drive in the local frame of block1400_frame.json. across = metres east of the highest line of the road, z = metres NAVD88 in the 2021 scan. Sources: LiDAR 2021 and 2024, photos of August 2025 and January 2026. Accuracy about 0.1 m, house fronts 0.2 m.",
+ "strips": [
+  {
+   "name": "upper facade plane of the three hotels",
+   "across": -11.5
+  },
+  {
+   "name": "front of the porch walls",
+   "across": -10.3
+  },
+  {
+   "name": "west sidewalk, light pinkish-grey concrete, joints about 1.5 m",
+   "across": [
+    -10.3,
+    -5.9
+   ],
+   "z": [
+    1.92,
+    1.84
+   ]
+  },
+  {
+   "name": "west kerb, top and face painted yellow",
+   "across": [
+    -5.9,
+    -5.7
+   ],
+   "height": 0.13
+  },
+  {
+   "name": "valet and parking lane including the 0.6 m gutter",
+   "across": [
+    -5.7,
+    -3.05
+   ],
+   "z": [
+    1.71,
+    1.76
+   ]
+  },
+  {
+   "name": "white line 0.1 m",
+   "across": -3.05
+  },
+  {
+   "name": "travel lane, one way, southbound",
+   "across": [
+    -3.05,
+    1.1
+   ],
+   "z": [
+    1.76,
+    1.81,
+    1.8
+   ]
+  },
+  {
+   "name": "white line",
+   "across": 1.1
+  },
+  {
+   "name": "buffer with white diagonal lines and black rubber separators",
+   "across": [
+    1.1,
+    2.3
+   ],
+   "z": [
+    1.8,
+    1.79
+   ],
+   "separator_across": 1.7,
+   "separator_spacing": 2.8,
+   "separator_size": [
+    0.82,
+    0.21,
+    0.13
+   ]
+  },
+  {
+   "name": "white line",
+   "across": 2.3
+  },
+  {
+   "name": "green two-way bicycle lane with yellow dashed centre line",
+   "across": [
+    2.4,
+    5.05
+   ],
+   "yellow_dashes_across": 3.8,
+   "z": [
+    1.785,
+    1.73
+   ]
+  },
+  {
+   "name": "white line",
+   "across": 5.1
+  },
+  {
+   "name": "east gutter, bare concrete",
+   "across": [
+    5.2,
+    5.75
+   ],
+   "z": 1.71
+  },
+  {
+   "name": "east kerb, grey concrete",
+   "across": [
+    5.75,
+    5.9
+   ],
+   "height": 0.14
+  },
+  {
+   "name": "east sidewalk, pink-tinted concrete",
+   "across": [
+    5.9,
+    8.95
+   ],
+   "z": [
+    1.85,
+    1.89
+   ]
+  },
+  {
+   "name": "lawn of the park; low bank with its top between 14 and 20 m",
+   "across": [
+    8.95,
+    55.5
+   ],
+   "z": [
+    1.89,
+    2.36,
+    1.97
+   ]
+  },
+  {
+   "name": "promenade, plain grey concrete, about 5.5 m wide, follows the wall",
+   "across": [
+    55.5,
+    61.0
+   ],
+   "z": [
+    1.98,
+    2.06
+   ]
+  },
+  {
+   "name": "low stone wall, see block1400_beach_wall_2021lidar.geojson",
+   "across": [
+    60.8,
+    66.5
+   ],
+   "height": 0.75,
+   "thickness": 0.45,
+   "opening_along": [
+    -26.5,
+    -23.5
+   ]
+  },
+  {
+   "name": "hard sand strip with thin grass",
+   "across": [
+    62,
+    90
+   ],
+   "z": [
+    2.0,
+    1.9
+   ]
+  },
+  {
+   "name": "dune with bushes, crest between 110 and 118 m",
+   "across": [
+    93,
+    130
+   ],
+   "z": [
+    2.4,
+    4.35,
+    3.0
+   ]
+  },
+  {
+   "name": "open beach",
+   "across": [
+    130,
+    215
+   ],
+   "z": [
+    3.0,
+    1.8
+   ]
+  },
+  {
+   "name": "water line about",
+   "across": 215
+  }
+ ],
+ "buildings": [
+  {
+   "address": "1420 Ocean Drive",
+   "along": [
+    -22.6,
+    -10.3
+   ],
+   "front_across": -11.5,
+   "depth": 38,
+   "parapet": 13.05,
+   "top": 16.2
+  },
+  {
+   "address": "1424 Ocean Drive",
+   "along": [
+    -7.5,
+    5.05
+   ],
+   "front_across": -11.55,
+   "depth": 38,
+   "parapet": 12.85,
+   "fin": 16.25,
+   "top": 18.85
+  },
+  {
+   "address": "1430 Ocean Drive",
+   "along": [
+    7.7,
+    20.2
+   ],
+   "front_across": -11.55,
+   "depth": 38,
+   "parapet": 12.75,
+   "pylon": 15.2,
+   "top": 19.3
+  }
+ ],
+ "neighbours": [
+  {
+   "address": "1400 Ocean Drive",
+   "along": [
+    -99.6,
+    -85.9
+   ],
+   "top": 24.1
+  },
+  {
+   "address": "1410 Ocean Drive",
+   "along": [
+    -84.1,
+    -56
+   ],
+   "top": 18.7
+  },
+  {
+   "address": "1412 Ocean Drive",
+   "along": [
+    -54,
+    -40
+   ],
+   "top": 14.0
+  },
+  {
+   "address": "1418 Ocean Drive",
+   "along": [
+    -38.0,
+    -25.4
+   ],
+   "parapet": 12.2,
+   "top": 14.7
+  },
+  {
+   "address": "1440 Ocean Drive",
+   "along": [
+    22.8,
+    58.7
+   ],
+   "top": 19.3
+  }
+ ],
+ "building_heights": "metres above the west sidewalk (1.89 NAVD88); positions from the walls in the 2021 scan",
+ "small_building_in_park": {
+  "what": "public toilet block with hedges on both sides",
+  "along": [
+   17,
+   21
+  ],
+  "across": [
+   41,
+   45
+  ],
+  "height": 2.85
+ },
+ "lifeguard_tower": {
+  "along": -27.5,
+  "across": 211.4,
+  "source": "OpenStreetMap, only as a rough position"
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "name": "1400 block of Ocean Drive, proposed scene",
+ "origin": {
+  "lat": 25.786114,
+  "lon": -80.129611,
+  "utm17n_epsg6346": [
+   587265.71,
+   2852286.05
+  ],
+  "note": "on the highest line of the roadway, in front of 1424 Ocean Drive"
+ },
+ "axis": {
+  "along": "north, bearing 7.99 deg true / 7.61 deg grid (UTM 17N)",
+  "across": "east, bearing 97.99 deg true"
+ },
+ "unreal": "X = along*100, Y = across*100, Z = (height-1.81)*100; left-handed, nothing is mirrored",
+ "heights": "metres NAVD88 (GEOID18), 2021 scan: middle of the road 1.81, gutters 1.71, west sidewalk 1.84-1.92, east sidewalk 1.85-1.89. The 2024 scan reads about 0.04 m higher.",
+ "areas": {
+  "recommended_48x81": {
+   "along": [
+    -27,
+    21
+   ],
+   "across": [
+    -14,
+    67
+   ],
+   "centre": [
+    25.786054,
+    -80.129354
+   ]
+  },
+  "square_60x60_without_wall": {
+   "along": [
+    -30,
+    30
+   ],
+   "across": [
+    -22,
+    38
+   ],
+   "centre": [
+    25.786104,
+    -80.129532
+   ]
+  },
+  "large_60x90": {
+   "along": [
+    -30,
+    30
+   ],
+   "across": [
+    -22,
+    68
+   ],
+   "centre": [
+    25.786085,
+    -80.129384
+   ]
+  }
+ }
+}

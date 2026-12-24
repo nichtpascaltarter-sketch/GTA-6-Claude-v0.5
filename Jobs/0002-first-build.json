@@ -1,0 +1,6 @@
+{
+  "steps": ["compile", "probe", "content", "map", "play", "shots", "package", "perf", "publish"],
+  "minutes": 600,
+  "keep_going": true,
+  "perf": { "scales": [50, 66.7, 100] }
+}

@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        files: ["[1-4]_", "5_", "6_", "7_", "8_", "9_", "10_"]
+        files: ["test_[1-4]_", "test_5_", "test_6_", "test_7_", "test_8_", "test_9_", "test_10_", "test_11_"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
