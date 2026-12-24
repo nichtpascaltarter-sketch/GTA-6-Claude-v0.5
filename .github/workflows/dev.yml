@@ -1,0 +1,44 @@
+name: Borderline
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: borderline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: Core, GCC with sanitizers and Clang
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: command -v ninja || (sudo apt-get update -q && sudo apt-get install -yq ninja-build)
+      - name: GCC, address and undefined behaviour sanitizers
+        run: sh Core/run_tests.sh
+      - name: Clang
+        run: CXX=clang++ sh Core/run_tests.sh
+
+  core-windows:
+    name: Core, MSVC as Unreal builds it
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: cmd
+        run: |
+          cmake -S Core -B build\msvc -A x64 || exit /b 1
+          cmake --build build\msvc --config Release || exit /b 1
+          build\msvc\Release\core_tests.exe || exit /b 1

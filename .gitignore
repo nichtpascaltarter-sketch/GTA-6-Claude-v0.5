@@ -1,0 +1,34 @@
+# Made on the PC, never in the repository: sizes and licences (CLAUDE.md, section 4)
+/Content/
+/Builds/
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Plugins/*/Binaries/
+/Plugins/*/Intermediate/
+/Plugins/*/Content/
+/.pc/
+/.vs/
+/.vscode/
+/.idea/
+*.sln
+*.slnx
+*.vcxproj*
+*.suo
+*.user
+*.uasset
+*.umap
+*.pak
+*.ucas
+*.utoc
+# Local builds and caches of the cloud side
+/build/
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+*.o
+*.obj
+*.exe
+*.pdb
