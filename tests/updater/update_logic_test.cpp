@@ -562,7 +562,7 @@ static void testSuccessor() {
     EXPECT(successorFromJson(with("[\"NeonTide\"]", "[\"Other\", 1, \"NeonTide\"]"), s) && s.replaces);
     // no version, no commit: still a build
     EXPECT(successorFromJson(with("0.1.0", ""), s) && s.version.empty() && successorLabel(s) == "bcb8a71");
-    EXPECT(successorFromJson(with(kHead, "unknown"), s) && s.commit.empty() && successorLabel(s) == "0.1.0" && successorKey(s) == sha);
+    EXPECT(successorFromJson(with(kHead, "unknown"), s) && s.commit.empty() && successorLabel(s) == "0.1.0" && isSha256Hex(successorKey(s)));
     s = Successor();
     EXPECT(successorLabel(s) == "without a version");
     // refused: another product, a program or file outside its folder, a folder that is not on a drive, missing facts
@@ -603,15 +603,15 @@ static void testSuccessor() {
     // the note about a build that did not start is only for that build
     std::string note = successorFailedRecord(first, "it closed after 3 s with exit code 0xC0000005"), reason;
     EXPECT(successorFailedMatches(note, first, &reason) && reason == "it closed after 3 s with exit code 0xC0000005");
-    Successor newer = first;
-    newer.commit = kPr52;
-    EXPECT(!successorFailedMatches(note, newer));
-    newer = first;
-    newer.exeSha256 = std::string(64, 'd');
-    EXPECT(!successorFailedMatches(note, newer) && !successorFailedMatches("", first) && !successorFailedMatches("build=\n", Successor()));
-    // did it start? an error in the first minute says no; a quick goodbye, a later crash and Windows closing say yes
-    EXPECT(successorStartFailed(1, 0) && successorStartFailed(0xC0000005ul, 59999) && !successorStartFailed(0, 10));
-    EXPECT(!successorStartFailed(0xC0000005ul, 60000) && !successorStartFailed(0x40010004ul, 5000));
+    Successor newer;
+    EXPECT(successorFromJson(good, newer) && successorFailedMatches(note, newer));
+    EXPECT(successorFromJson(with(kHead, kPr52), newer) && !successorFailedMatches(note, newer));
+    // packaged again from the same commit: Unreal's starter exe stays the same, another file has another size
+    EXPECT(successorFromJson(with("\"size\": 201326592", "\"size\": 201326593"), newer) && !successorFailedMatches(note, newer));
+    EXPECT(!successorFailedMatches("", first) && !successorFailedMatches("build=\n", Successor()));
+    // which ends are errors: not the player's, nor Windows closing. A build that has never closed well gets more time to show one
+    EXPECT(successorEndedBadly(1) && successorEndedBadly(3) && successorEndedBadly(0xC0000005ul) && !successorEndedBadly(0) && !successorEndedBadly(0x40010004ul));
+    EXPECT(successorStartMs(true) == 60000 && successorStartMs(false) == 600000);
 }
 
 int main(int argc, char** argv) {

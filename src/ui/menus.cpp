@@ -548,8 +548,8 @@ void drawLoading(MenuState& st, const Layout& L, float dt, float t) {
 // ------------------------------------------------------------------------------------------------------------------
 // Game version and update notice: the top-right corner of the main menu (with its button), one line in the pause menu
 u32 updateAccent(const UpdateNotice& u) {
-    if (u.kind == UPD_READY || u.kind == UPD_SUCCESSOR) return kPink;
-    return u.kind == UPD_FAILED || u.kind == UPD_BLOCKED ? kGold : kCyan;
+    if (u.kind == UPD_FAILED || u.kind == UPD_BLOCKED || u.problem) return kGold;
+    return u.kind == UPD_READY || u.kind == UPD_SUCCESSOR ? kPink : kCyan;
 }
 
 // The commit the game was built from (NT_COMMIT): its first 7 digits, "" for a build without one
@@ -692,7 +692,7 @@ MenuAction drawUpdateCorner(const MenuState& st, const Layout& L, const Nav& n, 
         message = "Neon Tide keeps running this version.";
         break;
     case UPD_SUCCESSOR:
-        title = "BORDERLINE IS READY";
+        title = u.problem ? "BORDERLINE COULD NOT TAKE OVER" : "BORDERLINE IS READY";
         message = u.detail;
         break;
     default: message = u.detail; break;
@@ -761,7 +761,7 @@ void drawUpdateLine(const MenuState& st, const Layout& L, float a) {
     case UPD_READY: line = "Update" + c + " is ready, it installs the next time you start Neon Tide."; break;
     case UPD_FAILED: line = "Update" + c + " could not be built: the main menu opens its log."; break;
     case UPD_BLOCKED: line = "Update" + c + " available: the main menu says what building it needs."; break;
-    case UPD_SUCCESSOR: line = "Borderline is ready: the main menu starts it."; break;
+    case UPD_SUCCESSOR: line = u.problem ? "Borderline could not take over: the main menu says why." : "Borderline is ready: the main menu starts it."; break;
     default: return;   // (nothing while checking)
     }
     float sc = L.s, y = L.H - 62.f * sc;
@@ -1624,7 +1624,7 @@ void buildItems(GameSettings& gs, int cat, std::vector<SetItem>& items) {
         toggle("Show HUD", "Shows the rest of the heads-up display.", &gs.showHud);
         boptions("Units", "Speed and distance units.", &gs.metricUnits, "Imperial", "Metric");
         toggle("Automatic Updates", "Looks for a new version of Neon Tide when the game starts and downloads it in the background. It "
-               "installs the next time you start the game.", &gs.autoUpdate);
+               "installs the next time you start the game. Off also keeps Borderline from taking Neon Tide's place.", &gs.autoUpdate);
         break;
     }
     action("Restore Defaults", "Resets every option on this page to its default value.", SA_RESTORE_DEFAULTS);

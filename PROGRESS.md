@@ -486,14 +486,18 @@ Everything (code, models, textures, animation, audio, music, voices, map) is gen
   `Tools/pc/steps/publish.ps1`) deletes before it touches a build and writes last. Only `"replaces": ["NeonTide"]` hands
   over. `findSuccessor` checks it (at the start every size and the program's SHA-256; for the menu every 5 s only the
   program's size). The process waits behind Borderline, then runs its update check, so the handover itself stays up to
-  date; a second start only brings Borderline's window to the front (mutex `Local\NeonTide-handover`). Notes in
-  `updates\`: `borderline_failed.txt` (that build ended with an error within 60 s: not tried again by itself) and
-  `borderline_started.txt` (the first-time message was shown). Main menu: `UPD_SUCCESSOR`, "Start Borderline" restarts
-  with `NEONTIDE_HANDOVER=1`, which tries a failed build again. Unreal's packaged root exe waits for the game and
-  returns its exit code, so waiting on it is enough.
+  date (a Neon Tide with a window stops that build through the event `Local\NeonTide-update-stop` when the setting goes off
+  or a benchmark starts); a second start only brings Borderline's window to the front (mutex `Local\NeonTide-handover`).
+  A build is known by the SHA-256 of its record (`successorKey`): Unreal's starter exe is the same in every build. Notes in
+  `updates\`: `borderline_failed.txt` (that build did not start: not tried again by itself; an error counts for 60 s, or for
+  10 min while the build has never closed well, because Unreal's crash box keeps the process alive) and
+  `borderline_started.txt` (the first-time message was shown; it holds the build that closed well last). Main menu:
+  `UPD_SUCCESSOR`; "Start Borderline" restarts with `NEONTIDE_HANDOVER=1`, which tries a failed build again; `0` stands for
+  Shift, read first in `beforeStart` and passed on when an update installs. Unreal's packaged root exe waits for the game
+  and returns its exit code, so waiting on it is enough.
 - Test: `tests/updater/handover_test.cpp` (the driver is also the stand-in Borderline.exe) runs the real exe with
-  `--handover-test` and one usual start; with an older exe it also goes through update, restart and handover. CI runs
-  it on Windows after the build.
+  `--handover-test` and with usual starts, and goes through update, restart and handover with a copy of the exe that has
+  another commit as the older build (or a real older one). CI runs it on Windows after the build; it takes about 2 minutes.
 
 ## Backlog (after the current agent wave)
 - Characters realism pass 3 (faces, skin, hands at close range): next agent slot that frees up.

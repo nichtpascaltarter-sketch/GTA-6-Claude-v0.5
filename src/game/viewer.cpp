@@ -513,7 +513,7 @@ struct Viewer {
                 m.canSave = true;
                 // update notice by shot name: updcheck (checking), updget (downloading, 2.4 MB), updunpack, updbuild
                 // (building for 2:31), updready (Restart now), updfail (build failed: Open log), updtools (no compiler:
-                // Open help page), updnext (Start Borderline); updlong: many long pull request titles
+                // Open help page), updnext (Start Borderline); updlong: many long pull request titles, a Borderline that failed
                 m.update = UI::UpdateNotice();
                 const char* const kUpdShots[] = {"updcheck", "updget", "updunpack", "updbuild", "updready", "updfail", "updtools", "updnext"};
                 const UI::UpdateNoticeKind kUpdKinds[] = {UI::UPD_CHECKING, UI::UPD_DOWNLOADING, UI::UPD_UNPACKING, UI::UPD_BUILDING,
@@ -529,8 +529,12 @@ struct Viewer {
                     m.update.seconds = 151;
                     m.update.detail = "Updates are built from source and need a C++ compiler: Visual Studio Build Tools (free) or w64devkit.";
                     if (m.update.kind == UI::UPD_SUCCESSOR) {
-                        m.update.changes = "Version 0.1.0 (5ad2c3e)";
-                        m.update.detail = "It takes Neon Tide's place the next time you start. Hold Shift while starting to play Neon Tide.";
+                        m.update.problem = has("updlong");
+                        m.update.changes = m.update.problem ? "Version 0.1.0 (5ad2c3e). Neon Tide's update 1c2d3e4 could not be built: see log.txt."
+                                                            : "Version 0.1.0 (5ad2c3e)";
+                        m.update.detail = m.update.problem ? "At this start: it did not start (it closed after 312 s with exit code 0xC0000005)."
+                                                           : "It takes Neon Tide's place the next time you start. For Neon Tide, click its icon once, "
+                                                             "then hold Shift and double-click it.";
                     }
                 }
                 m.money = hs.money;

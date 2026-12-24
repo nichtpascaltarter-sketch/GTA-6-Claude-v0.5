@@ -217,6 +217,7 @@ struct Successor {
     long long exeSize = -1;
     std::string exeSha256;
     std::vector<SuccessorFile> files;   // the build's files: each must be there with its size
+    std::string recordSha256;           // the record's own text: which build this is (successorKey)
     bool replaces = false;   // it is meant to take Neon Tide's place
 };
 // Reads the record; false with `why` when it is not one, or names a file that is not inside the build's folder
@@ -227,15 +228,19 @@ bool driveFolderValid(const std::string& path);
 bool insidePathValid(const std::string& path);
 // "0.1.0 (1a2b3c4)", the version alone, the commit alone, or "without a version"
 std::string successorLabel(const Successor& s);
-// Which build this is, for the note below: its exe's SHA-256 with its commit
+// Which build this is, for the note below: its record's SHA-256 (two builds can have the same commit, and Unreal's small
+// starter exe is the same in all of them; the record lists every file's size)
 std::string successorKey(const Successor& s);
 // <data folder>\updates\borderline_failed.txt: this Borderline build did not start (it is not tried again by itself; a
 // newer build is)
 std::string successorFailedRecord(const Successor& s, const std::string& why);
 bool successorFailedMatches(const std::string& record, const Successor& s, std::string* why = nullptr);
-// The new game closed `ranMs` after its start with this exit code: true when that means it did not start (an error
-// within its first minute; a player who leaves early ends it with 0)
-bool successorStartFailed(unsigned long exitCode, unsigned long long ranMs);
+// How long an error at its end still means that the build did not start: one minute, and ten for a build that has never
+// closed well on this PC. (Unreal shows a crash in a box, and its process lives until the player closes that box; a game
+// that hangs lives until the player ends it.)
+unsigned long successorStartMs(bool ranWell);
+// The exit code of an error (a player who leaves ends the game with 0, and Windows has a code of its own when it shuts down)
+bool successorEndedBadly(unsigned long exitCode);
 
 // ------------------------------------------------------------------------------------------------------------------
 // The bundled compiler (README: The bundled compiler): `build.bat bundle` packs what build.bat's MinGW branch needs

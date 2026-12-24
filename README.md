@@ -82,11 +82,15 @@ nothing to set up:
 - A build is ready: starting `NeonTide.exe` opens Borderline. The first time, a message says so. Neon Tide opens no
   window, waits until you close Borderline and then looks for its own updates as usual.
 - A build became ready while you play Neon Tide: the main menu shows **Borderline is ready** with **Start Borderline**,
-  and the next start opens it by itself.
-- Borderline does not start (Windows refuses it, or it ends with an error within its first minute): a message says so
-  and Neon Tide opens instead. That build is not tried again by itself, only with **Start Borderline**; a newer one is.
-- **To play Neon Tide again**, hold Shift while you start it, or start it with `--neon-tide`. With Settings > Gameplay >
-  Automatic Updates off, Borderline never takes over. Neon Tide and its saves stay where they are.
+  and the next start opens it by itself. This takes the place of the update steps in the main menu; Neon Tide's own
+  updates still build in the background and install at the next start.
+- Borderline does not start: a message says so and Neon Tide opens instead. That build is not tried again by itself, only
+  with **Start Borderline** in the main menu; the next one is. "Does not start" means that Windows refuses it, or that it
+  ends with an error in its first minute; for a build that has never closed without an error, in its first ten minutes.
+- Borderline ends with an error later: a message says how to open Neon Tide instead.
+- **To play Neon Tide again**, click its icon once, then hold Shift and double-click it (on the taskbar: hold Shift and
+  click it), or start it with `--neon-tide`. With Settings > Gameplay > Automatic Updates off, Borderline never takes
+  over. Neon Tide and its saves stay where they are.
 
 "Ready" means that Borderline's build tools wrote `%LOCALAPPDATA%\Borderline\install.json`, which they do last, and that
 everything it lists is there: every file with its size, and the program with its SHA-256. A build that is not meant for

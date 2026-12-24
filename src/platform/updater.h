@@ -23,10 +23,11 @@
 // record, %LOCALAPPDATA%\Borderline\install.json, is written last by Borderline's own tools: update_logic.h, Successor),
 // the start above goes on differently: the build is checked (every file and its size, the program's SHA-256) and starts
 // in Neon Tide's place, while this process waits behind it without a window and afterwards looks for updates as usual.
-// A Borderline that cannot start (Windows refuses it, or it ends with an error within its first minute) is noted, a
-// message says so and Neon Tide starts instead; the same build is not tried again by itself, a newer one is. The first
-// time, a message says what happens and how to get Neon Tide back: with Shift held down while starting, or
-// --neon-tide, Neon Tide starts; with Automatic Updates off it always does. The main menu offers a Borderline build that
+// A Borderline that does not start (Windows refuses it six times in a row, or it ends with an error within its first
+// minute, for a build that has never closed well here within its first ten) is noted, a message says so and Neon Tide
+// starts instead; the same build is not tried again by itself, the next one is. After a later error a message says how to
+// get Neon Tide. The first time, a message says what happens and how to get Neon Tide back: with Shift down at the start,
+// or --neon-tide, Neon Tide starts; with Automatic Updates off it always does. The main menu offers a Borderline build that
 // became ready meanwhile or did not start ("Start Borderline"). Nothing of Neon Tide is deleted.
 //
 // Automated runs (--autotest, --benchmark, --shot ... see automatedRun) never update, nor do --no-update and

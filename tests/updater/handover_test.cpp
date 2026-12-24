@@ -5,7 +5,8 @@
 // Build and run (a Visual Studio prompt, from the repository root, after build.bat):
 //   cl /nologo /std:c++17 /utf-8 /O2 /EHsc tests\updater\handover_test.cpp /Fe:build\handover_test.exe /Fo:build\ user32.lib shell32.lib
 //   build\handover_test.exe bin\NeonTide.exe
-// With an older build too, it goes through what a player sees: the old build installs the new one, which hands over:
+// It also goes through what a player sees: an older build installs this one, which hands over. The older build is a copy of
+// this one with another commit, or a real one:
 //   build\handover_test.exe new\NeonTide.exe <new's 40-digit commit> old\NeonTide.exe <old's 40-digit commit>
 #ifndef UNICODE
 #define UNICODE
@@ -15,6 +16,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include <tlhelp32.h>
 #include "../../src/platform/update_logic.cpp"
 #include <cstddef>
 #include <cstdio>
@@ -170,6 +172,21 @@ static int finish(Run& r, DWORD timeoutMs) {
     return result;
 }
 
+// Ends the programs that run from this exe (an update starts one that is not this test's child)
+static void endPrograms(const std::wstring& exe) {
+    HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W e = {};
+    e.dwSize = sizeof(e);
+    for (BOOL ok = Process32FirstW(all, &e); ok; ok = Process32NextW(all, &e)) {
+        HANDLE p = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, e.th32ProcessID);
+        wchar_t path[1024];
+        DWORD n = 1024;
+        if (p && QueryFullProcessImageNameW(p, 0, path, &n) && _wcsicmp(path, exe.c_str()) == 0 && TerminateProcess(p, 99)) WaitForSingleObject(p, 10000);
+        if (p) CloseHandle(p);
+    }
+    CloseHandle(all);
+}
+
 struct Rig {
     std::wstring self, dir, data, build, neon;   // this program; the test's folder; --datadir; Borderline's folder; the exe
     std::string exeSha;
@@ -206,6 +223,15 @@ struct Rig {
         Run r = startProgram(neon, args(L"--handover-test " + more));
         return finish(r, 60000);
     }
+    // A usual start that opens Neon Tide: its log gets as far as the graphics, with or without a graphics card ("Direct3D 12
+    // device created", or "Neon Tide requires Direct3D 12"). It is ended then.
+    bool opensNeonTide() {
+        DeleteFileW((data + L"\\log.txt").c_str());
+        Run r = startProgram(neon, args(L"--update-url=http://127.0.0.1:9"));
+        while (!logHas("Direct3D 12") && GetTickCount64() - r.start < 30000 && WaitForSingleObject(r.process, 100) == WAIT_TIMEOUT) {}
+        finish(r, 0);
+        return logHas("Direct3D 12");
+    }
 };
 
 static bool waitUntil(DWORD timeoutMs, const std::vector<bool (*)(const Rig&, size_t)>& all, const Rig& rig, size_t n) {
@@ -221,6 +247,7 @@ static bool ranTimes(const Rig& rig, size_t n) { return rig.ran() >= n; }
 static void testHandover(Rig& rig) {
     // no record: Neon Tide starts, as on every PC without Borderline
     EXPECT(rig.test() == 1 && rig.ranAnywhere() == 0 && rig.logHas("there is no Borderline build on this PC"));
+    EXPECT(rig.opensNeonTide());
     // a build that is ready takes its place, from its own folder, at every start
     rig.writeRecord();
     EXPECT(rig.test() == 0 && rig.ran() == 1 && rig.ranAnywhere() == 1);
@@ -258,37 +285,56 @@ static void testHandover(Rig& rig) {
     rig.orders("exit=3");
     EXPECT(rig.test() == 2 && rig.ran() == 4 && exists(rig.failedNote()));
     EXPECT(rig.test() == 1 && rig.ran() == 4 && rig.logHas("it did not start last time (it closed after"));
+    EXPECT(rig.opensNeonTide() && rig.ran() == 4);
     // "Start Borderline" in the main menu tries it again
     SetEnvironmentVariableW(L"NEONTIDE_HANDOVER", L"1");
     EXPECT(rig.test() == 2 && rig.ran() == 5);
     SetEnvironmentVariableW(L"NEONTIDE_HANDOVER", nullptr);
-    // and so does a newer build, which forgets the note once it ran
-    rig.commit = std::string(40, 'd');
-    rig.writeRecord();
+    // and so does a newer build, which forgets the note once it ran (here one of the same commit: another file, another size)
+    rig.writeRecord("\"size\": 5}", "\"size\": 6}");
+    writeFile(rig.build + L"\\Borderline\\Content\\Paks\\a.pak", "123456");
     rig.orders("exit=0");
     EXPECT(rig.test() == 0 && rig.ran() == 6 && !exists(rig.failedNote()));
+    // Shift was down
+    SetEnvironmentVariableW(L"NEONTIDE_HANDOVER", L"0");
+    EXPECT(rig.test() == 1 && rig.ran() == 6 && rig.logHas("Shift was held down"));
+    SetEnvironmentVariableW(L"NEONTIDE_HANDOVER", nullptr);
+    writeFile(rig.build + L"\\Borderline\\Content\\Paks\\a.pak", "12345");
 
-    // it runs already: a second start opens no second one (first without a window yet, then with one)
+    // it runs already: a second start opens no second one (first without a window yet, then with one), and leaves the first
+    // one's log alone. Next time the first message stays away even if the PC goes off meanwhile.
     for (int window = 0; window < 2; window++) {
-        rig.orders(window ? "window=1 ms=8000" : "ms=8000");
+        rig.writeRecord();
+        rig.orders(window ? "window=1 ms=15000" : "ms=8000");
+        DeleteFileW(rig.startedNote().c_str());
         size_t before = rig.ran();
         Run first = startProgram(rig.neon, rig.args(L"--handover-test"));
-        EXPECT(waitUntil(30000, {ranTimes}, rig, before + 1));
-        Rig second = rig;   // (a data folder of its own: both would write one log)
-        second.data = rig.dir + (window ? L"\\second_w" : L"\\second");
-        CreateDirectoryW(second.data.c_str(), nullptr);
-        CreateDirectoryW((second.data + L"\\Borderline").c_str(), nullptr);
-        second.writeRecord();
+        EXPECT(waitUntil(30000, {ranTimes}, rig, before + 1) && exists(rig.startedNote()));
         ULONGLONG t = GetTickCount64();
-        EXPECT(second.test() == 0 && GetTickCount64() - t < 6000);
-        EXPECT(second.logHas("Borderline is running already") && second.logHas("without a window yet") == (window == 0));
+        EXPECT(rig.test() == 0 && GetTickCount64() - t < 6000);
+        EXPECT(rig.logHas("Borderline is running already") && rig.logHas("without a window yet") == (window == 0));
+        if (window) {   // a usual second start ends by itself, too: no Neon Tide next to Borderline
+            Run again = startProgram(rig.neon, rig.args(L"--update-url=http://127.0.0.1:9"));
+            EXPECT(finish(again, 30000) == 0 && rig.logHas("the start that opened it looks for updates") && !rig.logHas("Direct3D 12"));
+        }
         EXPECT(finish(first, 30000) == 0 && rig.ran() == before + 1);
+        std::string log = rig.log();
+        EXPECT(log.find('\0') == std::string::npos && log.find("Handover: started Borderline") < log.find("Handover: Borderline closed"));
     }
+
+    // a new build that crashes, and its error box stays open for more than a minute: it did not start
+    size_t before = rig.ran();
+    rig.commit = std::string(40, 'd');
+    rig.writeRecord();
+    rig.orders("ms=61000 exit=3");
+    Run slow = startProgram(rig.neon, rig.args(L"--handover-test"));
+    EXPECT(finish(slow, 90000) == 2 && rig.ran() == before + 1 && exists(rig.failedNote()));
+    DeleteFileW(rig.failedNote().c_str());
     rig.orders("exit=0");
 
     // a usual start, not a test run: Borderline runs, and afterwards this process looks for Neon Tide's updates (here at
     // an address where nobody answers) and ends without having opened a window
-    size_t before = rig.ran();
+    before = rig.ran();
     Run start = startProgram(rig.neon, rig.args(L"--update-url=http://127.0.0.1:9"));
     EXPECT(finish(start, 90000) == 0 && rig.ran() == before + 1);
     std::string log = rig.log();
@@ -298,12 +344,11 @@ static void testHandover(Rig& rig) {
 
 // The whole way: the player's old build has the new one built and pending, installs it at this start, and the new build,
 // which knows the handover, starts Borderline
-static void testUpdateThenHandover(Rig& rig, const std::wstring& oldExe, const std::string& oldCommit, const std::string& newCommit) {
+static void testUpdateThenHandover(Rig& rig, const std::string& oldBytes, const std::string& oldCommit, const std::string& newCommit) {
     std::wstring game = rig.dir + L"\\game";
     CreateDirectoryW(game.c_str(), nullptr);
     std::wstring exe = game + L"\\NeonTide.exe", pending = exe + L".pending";
-    EXPECT(CopyFileW(oldExe.c_str(), exe.c_str(), FALSE) && CopyFileW(rig.neon.c_str(), pending.c_str(), FALSE));
-    std::string bytes = readFile(pending);
+    std::string bytes = readFile(rig.neon);
     PortableSha256 h;
     h.add(bytes.data(), bytes.size());
     PendingInfo info;
@@ -312,9 +357,22 @@ static void testUpdateThenHandover(Rig& rig, const std::wstring& oldExe, const s
     info.sha256 = h.hex();
     info.size = (long long)bytes.size();
     info.toolchain = "test";
-    writeFile(pending + L".json", pendingToJson(info));
+    auto prepare = [&] { return writeFile(exe, oldBytes) && writeFile(pending, bytes) && writeFile(pending + L".json", pendingToJson(info)); };
     rig.writeRecord();
     size_t before = rig.ran();
+    // the player holds Shift only for the moment the old build runs: the new one still opens Neon Tide (older builds do not
+    // pass this on, so only a copy of this one is asked)
+    if (oldBytes.size() == bytes.size()) {
+        EXPECT(prepare());
+        SetEnvironmentVariableW(L"NEONTIDE_HANDOVER", L"0");
+        Run start = startProgram(exe, rig.args(L"--update-url=http://127.0.0.1:9"));
+        SetEnvironmentVariableW(L"NEONTIDE_HANDOVER", nullptr);
+        EXPECT(finish(start, 60000) == 0);
+        for (int i = 0; i < 300 && !rig.logHas("Direct3D 12"); i++) Sleep(100);
+        EXPECT(rig.logHas("Updater: now running") && rig.logHas("Shift was held down") && rig.logHas("Direct3D 12") && rig.ran() == before);
+        endPrograms(exe);
+    }
+    EXPECT(prepare());
     Run start = startProgram(exe, rig.args(L"--update-url=http://127.0.0.1:9"));
     EXPECT(finish(start, 60000) == 0);
     EXPECT(waitUntil(60000, {ranTimes}, rig, before + 1));
@@ -348,7 +406,7 @@ static int realMain() {
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv || (argc != 2 && argc != 5)) {
-        std::printf("usage: handover_test.exe <NeonTide.exe> [<its commit> <older NeonTide.exe> <that one's commit>]\n");
+        std::printf("usage: handover_test.exe <NeonTide.exe> [<its commit> <an older NeonTide.exe> <that one's commit>]\n");
         return 2;
     }
     Rig rig;
@@ -359,6 +417,7 @@ static int realMain() {
     rig.dir = fullPath(std::wstring(temp, n) + L"neontide handover " + std::to_wstring(GetCurrentProcessId()));
     rig.data = rig.dir + L"\\data";
     rig.build = rig.dir + L"\\Builds\\Latest";
+    removeTree(rig.dir);   // (left by a run that was ended)
     for (const wchar_t* d : {L"", L"\\data", L"\\data\\Borderline", L"\\data\\updates", L"\\Builds", L"\\Builds\\Latest", L"\\Builds\\Latest\\Borderline",
                              L"\\Builds\\Latest\\Borderline\\Content", L"\\Builds\\Latest\\Borderline\\Content\\Paks"})
         CreateDirectoryW((rig.dir + d).c_str(), nullptr);
@@ -370,7 +429,18 @@ static int realMain() {
     rig.exeSha = h.hex();
     rig.exeSize = (long long)bytes.size();
     if (failures == 0) testHandover(rig);
-    if (failures == 0 && argc == 5) testUpdateThenHandover(rig, fullPath(argv[3]), utf8(argv[4]), utf8(argv[2]));
+    std::string commit = argc == 5 ? utf8(argv[2]) : std::string(), log = rig.log();
+    if (commit.empty()) {   // the exe says it at the start of each log
+        size_t at = log.find(", commit ");
+        if (at != std::string::npos) commit = log.substr(at + 9, 40);
+    }
+    const bool update = isCommitSha(commit);
+    if (failures == 0 && update) {
+        std::string older = readFile(argc == 5 ? fullPath(argv[3]) : rig.neon), olderCommit = argc == 5 ? utf8(argv[4]) : std::string(40, '1');
+        if (argc == 2)
+            for (size_t at = older.find(commit); at != std::string::npos; at = older.find(commit, at + 40)) older.replace(at, 40, olderCommit);
+        testUpdateThenHandover(rig, older, olderCommit, commit);
+    }
     if (failures) std::printf("--- the last log ---\n%s--------------------\n", rig.log().c_str());
     removeTree(rig.dir);
     LocalFree(argv);
@@ -378,7 +448,7 @@ static int realMain() {
         std::printf("Handover test: %d of %d checks failed.\n", failures, checks);
         return 1;
     }
-    std::printf("Handover test passed (%d checks%s).\n", checks, argc == 5 ? ", with the update of an older build" : "");
+    std::printf("Handover test passed (%d checks, %s the update of an older build).\n", checks, update ? "with" : "without");
     return 0;
 }
 

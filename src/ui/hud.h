@@ -325,7 +325,7 @@ struct StatsEntry {
 // An update built from the game's newest source (filled by the game from the updater): the main menu shows its stage
 // in a corner, with "Restart now" once it is ready, "Open log" when its build failed or "Open help page" when it
 // cannot be built here; the pause menu in one line. UPD_SUCCESSOR: Borderline, the game that takes Neon Tide's place, is
-// ready on this PC ("Start Borderline").
+// ready on this PC, or could not take over ("Start Borderline").
 enum UpdateNoticeKind : u8 { UPD_NONE = 0, UPD_CHECKING, UPD_DOWNLOADING, UPD_UNPACKING, UPD_BUILDING, UPD_READY, UPD_FAILED, UPD_BLOCKED,
                              UPD_SUCCESSOR };
 struct UpdateNotice {
@@ -336,6 +336,7 @@ struct UpdateNotice {
                            // UPD_SUCCESSOR: when it takes over, or why it did not
     long long bytes = 0;   // UPD_DOWNLOADING: received so far
     int seconds = 0;       // UPD_BUILDING: since the build started
+    bool problem = false;  // UPD_SUCCESSOR: it could not take over (detail says why)
 };
 
 // The update this start installed (the new build's first start, from the updater's record): the main menu's update corner

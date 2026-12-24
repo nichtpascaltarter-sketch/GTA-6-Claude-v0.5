@@ -859,7 +859,6 @@ std::string failedToolchain(const std::string& record) {
 // The handover: the record of the Borderline build that takes Neon Tide's place
 namespace logic_detail {
 const size_t kMaxSuccessorFiles = 20000, kMaxSuccessorPath = 1024;
-const unsigned long long kSuccessorStartMs = 60ull * 1000ull;   // an error in the first minute: it did not start
 const char* const kSuccessorProduct = "Borderline";
 const char* const kSuccessorReplaces = "NeonTide";
 
@@ -932,6 +931,9 @@ bool successorFromJson(const std::string& text, Successor& out, std::string* why
     if (const Json* r = j.get("replaces"))
         for (const Json& e : r->items)
             if (e.type == JSON_STRING && e.str == kSuccessorReplaces) s.replaces = true;
+    PortableSha256 h;
+    h.add(text.data(), text.size());
+    s.recordSha256 = h.hex();
     out = s;
     return true;
 }
@@ -942,7 +944,7 @@ std::string successorLabel(const Successor& s) {
     return c.empty() ? s.version : s.version + " (" + c + ")";
 }
 
-std::string successorKey(const Successor& s) { return s.exeSha256 + (s.commit.empty() ? std::string() : "-" + s.commit); }
+std::string successorKey(const Successor& s) { return s.recordSha256; }
 
 std::string successorFailedRecord(const Successor& s, const std::string& why) {
     return "build=" + successorKey(s) + "\nwhy=" + asciiText(why) + "\n";
@@ -952,16 +954,18 @@ bool successorFailedMatches(const std::string& record, const Successor& s, std::
     bool match = false;
     std::string reason;
     for (const std::string& line : splitLines(record)) {
-        if (startsWith(line, "build=")) match = line.substr(6) == successorKey(s) && isSha256Hex(s.exeSha256);
+        if (startsWith(line, "build=")) match = line.substr(6) == successorKey(s) && isSha256Hex(successorKey(s));
         if (startsWith(line, "why=")) reason = line.substr(4);
     }
     if (match && why) *why = reason;
     return match;
 }
 
-bool successorStartFailed(unsigned long exitCode, unsigned long long ranMs) {
+unsigned long successorStartMs(bool ranWell) { return ranWell ? 60ul * 1000ul : 10ul * 60ul * 1000ul; }
+
+bool successorEndedBadly(unsigned long exitCode) {
     const unsigned long kWindowsEnding = 0x40010004ul;   // DBG_TERMINATE_PROCESS: the player signs out or shuts down
-    return exitCode != 0 && exitCode != kWindowsEnding && ranMs < kSuccessorStartMs;
+    return exitCode != 0 && exitCode != kWindowsEnding;
 }
 
 // ------------------------------------------------------------------------------------------------------------------
