@@ -1,0 +1,15 @@
+{
+  "about": "Frame times and video memory on a walk through the measured street at night: one round to warm up, three that count",
+  "map": "/Game/Maps/Lab",
+  "steps": [
+    {"do": "sky", "clock": "2026-10-20 22:30", "clouds": 0.6, "visibility": 8000},
+    {"do": "ready", "seconds": 2400},
+    {"do": "place", "at": [-37, 7.3, 0.15], "compass": 90},
+    {"do": "walk", "name": "warm-up", "path": [[37, 7.3], [37, -5.9], [-37, -5.9], [-37, 7.3]], "seconds": 240},
+    {"do": "repeat", "times": 3, "steps": [
+      {"do": "place", "at": [-37, 7.3, 0.15], "compass": 90},
+      {"do": "wait", "seconds": 2},
+      {"do": "walk", "name": "round", "record": "street-night", "path": [[37, 7.3], [37, -5.9], [-37, -5.9], [-37, 7.3]], "seconds": 240}
+    ]}
+  ]
+}

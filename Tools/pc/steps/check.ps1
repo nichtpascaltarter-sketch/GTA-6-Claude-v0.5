@@ -45,19 +45,17 @@ try {
         $facts.graphics = if ($gb -ge 23) { '24 GB or more' } elseif ($gb -ge 15) { '16 GB or more' } elseif ($gb -ge 11) { '12 GB or more' } else { 'under 12 GB' }
         $facts.graphics_cards = $q.Count
         $facts.graphics_busy = [int]$cells[1] -gt 15
-        $facts.driver_major = [int]($cells[2].Split('.')[0])
+        $facts.driver_595_or_later = [int]($cells[2].Split('.')[0]) -ge 595
+        if (-not $facts.driver_595_or_later) { [void]$weak.Add('the graphics driver is older than 595: a newer one is needed for DLSS frame generation') }
         if ($gb -lt 15) { [void]$bad.Add('the graphics card has less than 16 GB of memory') }
     }
 } catch { }
 if ($facts.graphics -eq 'not found') { [void]$bad.Add('no NVIDIA graphics card answered nvidia-smi') }
 
 # ---- the rest
-$drive = New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($c.root))
-$facts.disk_1tb_free = $drive.AvailableFreeSpace -ge 1000GB
-if (-not $facts.disk_1tb_free) {
-    $text = "drive $($drive.Name) has {0:0.0} TB free; the brief wants 1 TB to stay free" -f ($drive.AvailableFreeSpace / 1TB)
-    if ($drive.AvailableFreeSpace -lt 300GB) { [void]$bad.Add($text) } else { [void]$weak.Add($text) }
-}
+$full = Test-FreeSpace $c
+$facts.disk_enough = -not $full
+if ($full) { [void]$bad.Add($full) }
 $os = Get-CimInstance Win32_OperatingSystem
 $facts.memory = if ($os.TotalVisibleMemorySize / 1MB -ge 60) { '64 GB or more' } elseif ($os.TotalVisibleMemorySize / 1MB -ge 30) { '32 GB or more' } else { 'under 32 GB' }
 $facts.windows_11 = [int]$os.BuildNumber -ge 22000

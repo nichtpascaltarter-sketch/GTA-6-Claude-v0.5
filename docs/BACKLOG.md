@@ -4,13 +4,14 @@ In order. Each item has the check that ends it. Fewer than ten left: review the 
 
 ## M0 Control
 
-1. **PC runner**: fetches `dev`, runs each job once with time limits, pushes masked results. *Check: `Tools/pc/tests` green on
-   Windows PowerShell 5.1 in CI, with a fake engine.*
-2. **Steps**: check, compile, content, map, play, shots, perf, package, publish. *Check: each one runs against the fake engine in CI,
-   passes on success and fails on each kind of failure.*
-3. **Unreal project**: targets, modules, config, C++ with the test director. *Check: `compile` comes back green from the PC.*
+1. **Pieces from the agents** into `dev`: data files and frame statistics, weather, car physics, the checker for `Source/`.
+   *Check: `Core/run_tests.sh` green with both compilers, no findings left from the reviewers.*
+2. **Test director** in C++ (plans, simulated input, 4K pictures, frame times). *Check: compiles in the checker; plans pass
+   their own tests.*
+3. **Editor scripts** run here against a stand-in for Unreal's Python module. *Check: the map `Lab` is built without an error, and
+   a wrong name is found.*
 4. **0001-check** on the PC. *Check: `evidence/0001-check/result.json` says ok.*
-5. **0002-first-build**: compile, content, map, play, shots, perf, package. *Check: every step came back with its proof.*
+5. **0002-first-build**: compile, probe, content, map, play, shots, perf, package. *Check: every step came back with its proof.*
 
 ## M1 Two perfect corners
 
@@ -33,3 +34,5 @@ In order. Each item has the check that ends it. Fewer than ten left: review the 
 ## Later
 
 The systems of M2 start when both corners have passed.
+
+- **Saves and settings** in `%LOCALAPPDATA%\Borderline`, in every configuration. *Check: they survive a new published build.*

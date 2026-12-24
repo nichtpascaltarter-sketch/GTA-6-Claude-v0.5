@@ -27,9 +27,11 @@ function Invoke-Program {
         $Program = (Get-Process -Id $PID).Path
     }
     $i = New-Object Diagnostics.ProcessStartInfo '/bin/sh'
-    foreach ($a in @('-c', 'log="$1"; shift; exec "$@" >> "$log" 2>&1 < /dev/null', 'sh', $Log.Replace('\', '/'), $Program) + $Arguments) { $i.ArgumentList.Add($a) }
     $i.WorkingDirectory = $Directory
     foreach ($k in $Environment.Keys) { if ($Environment[$k]) { $i.Environment[$k] = $Environment[$k] } else { [void]$i.Environment.Remove($k) } }
+    # (a shell drops variables with names like ProgramFiles(x86); env hands them on)
+    $odd = @($i.Environment.Keys | Where-Object { $_ -notmatch '^[A-Za-z_][A-Za-z0-9_]*$' } | ForEach-Object { "$_=$($i.Environment[$_])" })
+    foreach ($a in @('-c', 'log="$1"; shift; exec env "$@" >> "$log" 2>&1 < /dev/null', 'sh', $Log.Replace('\', '/')) + $odd + $Program + $Arguments) { $i.ArgumentList.Add($a) }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($i)
     $timedOut = $false
@@ -41,4 +43,4 @@ function Invoke-Program {
     [pscustomobject]@{ ExitCode = $p.ExitCode; TimedOut = $timedOut; Seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1) }
 }
 
-function Set-KeepAwake { param([bool]$On) }
+function Set-KeepAwake { param([bool]$On, [switch]$Screen) }

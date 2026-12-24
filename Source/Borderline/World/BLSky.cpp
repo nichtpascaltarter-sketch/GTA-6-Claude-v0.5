@@ -26,6 +26,9 @@ constexpr double Aperture = 8.0;
 ABLSky::ABLSky()
 {
     PrimaryActorTick.bCanEverTick = true;
+#if WITH_EDITORONLY_DATA
+    bIsSpatiallyLoaded = false;   // the sky is there wherever the player is
+#endif
     USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
     SetRootComponent(Root);
 
@@ -130,7 +133,7 @@ void ABLSky::Apply()
     const bl::SkyState S = bl::skyState(Unix, CityOf(City), Cover);
     SunElevationDeg = S.sun.elevationDeg;
     GroundLux = S.groundLux;
-    ExposureEv100 = S.exposureEv100 - ExposureSteps;
+    ExposureEv100 = FMath::Max(S.exposureEv100, DarkestEv100) - ExposureSteps;
 
     // The light above the air; the sky atmosphere takes away what the air keeps on the way
     Sun->SetWorldRotation(LightFrom(S.sun));

@@ -1,0 +1,20 @@
+{
+  "about": "The measured street in 4K: scale, surfaces, colours, haze, a close-up, evening and night",
+  "map": "/Game/Maps/Lab",
+  "steps": [
+    {"do": "sky", "clock": "2026-06-21 16:30", "clouds": 0.1, "visibility": 25000},
+    {"do": "ready", "seconds": 2400},
+    {"do": "shot", "name": "street", "at": [-30, 7.3, 1.75], "to": [20, 5, 1.4]},
+    {"do": "shot", "name": "door-and-staff", "at": [-3, 3.2, 1.6], "to": [-3, 9.3, 1.6], "fov": 80},
+    {"do": "shot", "name": "surfaces", "at": [-7, -2.2, 1.75], "to": [-7, -7.3, 1.15], "fov": 95},
+    {"do": "shot", "name": "chart", "at": [6, -4.8, 1.5], "to": [6, -7.4, 1.4], "fov": 45},
+    {"do": "shot", "name": "wall-from-half-a-metre", "at": [8.6, 8.8, 1.6], "to": [8.6, 9.3, 1.55], "fov": 70},
+    {"do": "sky", "visibility": 400},
+    {"do": "shot", "name": "haze-400-metres", "at": [0, 30, 1.7], "to": [100, 30, 1.7], "fov": 60},
+    {"do": "sky", "clock": "2026-06-21 20:10", "clouds": 0.3, "visibility": 15000},
+    {"do": "shot", "name": "evening", "at": [30, 3, 1.75], "to": [-20, 5, 1.8]},
+    {"do": "sky", "clock": "2026-10-20 22:30", "clouds": 0.6, "visibility": 8000},
+    {"do": "shot", "name": "night", "at": [-24, 1, 1.75], "to": [10, 6, 2.6]},
+    {"do": "shot", "name": "night-player"}
+  ]
+}

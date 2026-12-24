@@ -52,6 +52,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Borderline")
     double VisibilityM = 25000.0;
 
+    // The camera opens no further than this: in a street at night the lamps light the picture, not the sky
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Borderline")
+    double DarkestEv100 = 4.0;
+
     // Brighter or darker than the light meter says, in steps
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Borderline")
     double ExposureSteps = 0.0;

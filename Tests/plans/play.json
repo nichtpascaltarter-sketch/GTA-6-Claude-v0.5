@@ -1,0 +1,37 @@
+{
+  "about": "Real keys and the mouse move the player: walking, running, turning, stairs, a ramp and a low passage",
+  "map": "/Game/Maps/Lab",
+  "steps": [
+    {"do": "ready", "seconds": 2400},
+
+    {"do": "place", "at": [-25, 7.3, 0.15], "compass": 90},
+    {"do": "wait", "seconds": 0.5},
+    {"do": "keys", "name": "walk-two-seconds", "keys": ["W"], "seconds": 2},
+    {"do": "wait", "seconds": 0.5},
+    {"do": "expect", "gauge": "east", "least": -22.2, "most": -21.0},
+    {"do": "keys", "name": "run-two-seconds", "keys": ["W", "LeftShift"], "seconds": 2},
+    {"do": "wait", "seconds": 1},
+    {"do": "expect", "gauge": "east", "least": -14.5, "most": -8.5},
+    {"do": "expect", "gauge": "north", "least": 7.1, "most": 7.5},
+    {"do": "expect", "gauge": "speed", "most": 0.05},
+
+    {"do": "keys", "name": "mouse-right", "mouse": [800, 0], "seconds": 0.5},
+    {"do": "expect", "gauge": "compass", "least": 112, "most": 124},
+    {"do": "keys", "name": "mouse-up", "mouse": [0, 400], "seconds": 0.5},
+    {"do": "expect", "gauge": "pitch", "least": 11, "most": 17},
+
+    {"do": "walk", "name": "over-the-street", "path": [[-8, 7.3], [8, 7.3], [10, 0], [12, -10], [18.8, -14]], "pace": "walk", "seconds": 60},
+    {"do": "walk", "name": "up-the-stairs", "path": [[24.5, -14]], "pace": "walk", "seconds": 20},
+    {"do": "expect", "gauge": "height", "least": 1.6, "most": 1.8},
+    {"do": "shot", "name": "landing"},
+    {"do": "walk", "name": "down-the-ramp", "path": [[37, -14]], "pace": "run", "seconds": 20},
+    {"do": "expect", "gauge": "height", "least": -0.05, "most": 0.1},
+
+    {"do": "place", "at": [18, -24, 0], "compass": 90},
+    {"do": "keys", "name": "crouch", "keys": ["LeftControl"], "seconds": 0.2},
+    {"do": "walk", "name": "through-the-low-passage", "path": [[26, -24]], "pace": "walk", "seconds": 20},
+    {"do": "keys", "name": "stand-up", "keys": ["LeftControl"], "seconds": 0.2},
+    {"do": "wait", "seconds": 0.5},
+    {"do": "shot", "name": "end"}
+  ]
+}

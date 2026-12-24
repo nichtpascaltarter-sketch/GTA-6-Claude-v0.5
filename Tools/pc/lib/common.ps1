@@ -130,6 +130,17 @@ function Get-SecondsLeft {
     [math]::Max(1, [math]::Min($left, $AtMost))
 }
 
+function Test-FreeSpace {
+    # The owner wants 1 TB of the disk to stay free. Returns "" or what is wrong. .pc\settings.json can hold another limit,
+    # "least_free_gb".
+    param([Parameter(Mandatory)]$C)
+    $settings = if (Test-Path -LiteralPath $C.settings) { Read-Json $C.settings } else { $null }
+    $least = [double](Get-Prop $settings 'least_free_gb' 1000)
+    $drive = New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($C.root))
+    if ($drive.AvailableFreeSpace -ge $least * 1e9) { return '' }
+    'only {0:0} GB are free on drive {1}, and {2:0} GB have to stay free (or name another limit in .pc\settings.json as "least_free_gb")' -f ($drive.AvailableFreeSpace / 1e9), $drive.Name, $least
+}
+
 function Complete-Step {
     # The step's result: step.json, and the exit code 0 or 1. Facts and Files (paths under the step's folder) go into the
     # job's result.json.

@@ -40,3 +40,16 @@ Test 'results that could not be sent go out later' {
     Rename-Item -LiteralPath $w.remote -NewName 'away.git'
     Expect ((Invoke-Look $w) -eq 1) "an error, and nothing breaks: $Said"
 }
+
+Test 'the first start asks for the sign-in and stops without one' {
+    $w = New-World $Dir
+    Expect ((Invoke-Look $w) -eq 0 -and (Test-Path -LiteralPath (Join-Path $w.pc '.pc\signed_in'))) "signed in: $Said"
+    Expect ($null -eq (Read-Evidence $w '../nothing') -and @(Invoke-Git -Root $w.remote -Arguments 'branch', '--list', 'borderline-*').Count -eq 0) 'asking makes no branch'
+    Expect ((Read-Git $w.pc 'config', '--get', 'core.longpaths') -eq 'true') 'long paths are on for this folder'
+    Expect ((Invoke-Look $w) -eq 0 -and $Said -notmatch 'sign-in') "it asks only once: $Said"
+    # a PC that may not push
+    Remove-Item -LiteralPath (Join-Path $w.pc '.pc\signed_in')
+    [void](Invoke-TestGit $w.pc remote set-url --push origin (Join-Path $Dir 'nowhere.git'))
+    Expect ((Invoke-Look $w) -eq 1 -and $Said -match 'did not allow') "it says so and ends: $Said"
+    Expect (-not (Test-Path -LiteralPath (Join-Path $w.pc '.pc\signed_in'))) 'and asks again next time'
+}

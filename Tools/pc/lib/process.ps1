@@ -81,8 +81,9 @@ namespace Bl
         IntPtr job, process;
         public int Id { get; private set; }
 
-        // The PC does not go to sleep while a job runs. No setting changes: it ends with this process, or with false.
-        public static void KeepAwake(bool on) { SetThreadExecutionState(on ? 0x80000001u : 0x80000000u); }
+        // The PC does not go to sleep while a job runs, and with `screen` the screen stays on too. No setting changes: it
+        // ends with this process, or with false.
+        public static void KeepAwake(bool on, bool screen) { SetThreadExecutionState(!on ? 0x80000000u : screen ? 0x80000003u : 0x80000001u); }
 
         // One command line argument, quoted by the rules C programs read them by
         public static string Quote(string a)
@@ -228,4 +229,4 @@ function Invoke-Program {
     [pscustomobject]@{ ExitCode = $code; TimedOut = $timedOut; Seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1) }
 }
 
-function Set-KeepAwake { param([bool]$On) [Bl.Tree]::KeepAwake($On) }
+function Set-KeepAwake { param([bool]$On, [switch]$Screen) [Bl.Tree]::KeepAwake($On, [bool]$Screen) }

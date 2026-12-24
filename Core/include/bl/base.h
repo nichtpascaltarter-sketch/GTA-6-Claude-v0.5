@@ -1,4 +1,4 @@
-// Borderline's rules in plain C++20, shared by the game (Source/BorderlineCore) and the tests that run without Unreal.
+// Borderline's rules in plain C++20, shared by the game (Source/Borderline/Rules) and the tests that run without Unreal.
 //
 // Conventions for everything under Core/:
 // - No Unreal, no operating system, no clock, no files, no threads, no exceptions, no RTTI, no globals that change.

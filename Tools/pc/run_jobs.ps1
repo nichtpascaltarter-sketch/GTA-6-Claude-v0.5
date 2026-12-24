@@ -7,6 +7,7 @@ param([switch]$Once)
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
 . (Join-Path $PSScriptRoot 'lib\process.ps1')
+. (Join-Path $PSScriptRoot 'lib\git.ps1')
 $root = Get-ProjectRoot
 $shell = (Get-Process -Id $PID).Path
 
@@ -20,6 +21,17 @@ Write-Host '  BORDERLINE - this PC builds, plays and photographs the game.'
 Write-Host "  Folder: $root"
 Write-Host '  It keeps the PC awake while it is open. Close this window to stop it.'
 Write-Host ''
+[void](Invoke-Git -Root $root -Arguments 'config', 'core.longpaths', 'true')
+
+# Results are pushed to GitHub. The first start asks for the sign-in, while somebody is there; after that nothing may ask.
+$signedIn = Join-Path $root '.pc\signed_in'
+if (-not (Test-Path -LiteralPath $signedIn)) {
+    Write-Note 'May this PC push to GitHub? A sign-in window can open now: use the account that owns the repository.'
+    & git -C $root push --dry-run --quiet origin HEAD:refs/heads/borderline-sign-in    # (makes nothing: it only asks)
+    if ($LASTEXITCODE -ne 0) { Write-Note 'GitHub did not allow it. Without that no result can be sent. Start this again and sign in.'; exit 1 }
+    Write-Text $signedIn "$(Get-UtcNow)`n"
+    Write-Note 'It may.'
+}
 if (-not $Once) { Set-KeepAwake $true }
 $said = ''
 while ($true) {

@@ -1,0 +1,17 @@
+{
+  "about": "The map starts, everything is where it belongs, and noon light is as bright as outside",
+  "map": "/Game/Maps/Lab",
+  "steps": [
+    {"do": "ready", "seconds": 2400},
+    {"do": "expect", "gauge": "actors", "least": 210},
+    {"do": "expect", "gauge": "east", "least": -25.3, "most": -24.7},
+    {"do": "expect", "gauge": "north", "least": 7.0, "most": 7.6},
+    {"do": "expect", "gauge": "height", "least": 0.1, "most": 0.2},
+    {"do": "expect", "gauge": "compass", "least": 89, "most": 91},
+    {"do": "sky", "clock": "2026-06-21 13:00", "clouds": 0},
+    {"do": "expect", "gauge": "sunElevation", "least": 72, "most": 73.5},
+    {"do": "expect", "gauge": "groundLux", "least": 90000, "most": 130000},
+    {"do": "shot", "name": "start"},
+    {"do": "wait", "seconds": 10}
+  ]
+}
