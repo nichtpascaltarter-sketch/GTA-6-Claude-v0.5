@@ -1,6 +1,7 @@
 // Updater logic tests, natively without Windows: commits, JSON, GitHub's compare and commit-list answers, the pull
 // requests merged since a commit, toolchain choice, the build and unpack commands and their environment, archive and
-// exe checks, URLs, the records, and the bundled compiler's footer, payload.txt and SHA-256. The fixtures are GitHub's real answers for this repository (2026-10-20, with the
+// exe checks, URLs, the records (the one of the Borderline build that takes over among them), and the bundled compiler's
+// footer, payload.txt and SHA-256. The fixtures are GitHub's real answers for this repository (2026-10-20, with the
 // commit trailers and the agent account's identity taken out): compare/<commit>...main?per_page=100&page=100 for a
 // build behind main (837b39c, ahead 2), at main (bcb8a71, identical), on another branch (c7b2d62, diverged), an unknown
 // commit (404), main...837b39c (behind), and commits?sha=main&per_page=6.
@@ -528,6 +529,91 @@ static void testRecords() {
     EXPECT(failedToolchain("").empty() && failedToolchain("toolchain=\n").empty());
 }
 
+// The record of the Borderline build that takes Neon Tide's place, and the note about one that did not start
+static void testSuccessor() {
+    const std::string sha(64, 'c');
+    const std::string good = "{\"product\": \"Borderline\", \"version\": \"0.1.0\", \"commit\": \"" + std::string(kHead) +
+                             "\", \"replaces\": [\"NeonTide\"], \"root\": \"D:\\\\Borderline\\\\Builds\\\\Latest\", \"exe\": \"Borderline.exe\", "
+                             "\"exe_size\": 278528, \"exe_sha256\": \"" + sha + "\", \"files\": [{\"path\": "
+                             "\"Borderline/Binaries/Win64/Borderline.exe\", \"size\": 201326592}, {\"path\": \"Manifest.txt\", \"size\": 0}]}";
+    Successor s;
+    std::string why;
+    EXPECT(successorFromJson(good, s, &why) && why.empty());
+    EXPECT(s.version == "0.1.0" && s.commit == kHead && s.root == "D:\\Borderline\\Builds\\Latest" && s.exe == "Borderline.exe");
+    EXPECT(s.exeSize == 278528 && s.exeSha256 == sha && s.replaces && s.files.size() == 2);
+    if (s.files.size() == 2) EXPECT(s.files[0].path == "Borderline\\Binaries\\Win64\\Borderline.exe" && s.files[0].size == 201326592 && s.files[1].size == 0);
+    EXPECT(successorLabel(s) == "0.1.0 (bcb8a71)");
+    const Successor first = s;
+    // Windows PowerShell writes a byte order mark in front of UTF-8 text; the folder may use slashes and end in one
+    EXPECT(successorFromJson("\xEF\xBB\xBF" + good, s));
+    auto with = [&](const char* from, const std::string& to) {
+        std::string t = good;
+        size_t at = t.find(from);
+        EXPECT(at != std::string::npos);
+        if (at != std::string::npos) t.replace(at, std::strlen(from), to);
+        return t;
+    };
+    EXPECT(successorFromJson(with("D:\\\\Borderline\\\\Builds\\\\Latest", "e:/Games/Border line/"), s) && s.root == "e:\\Games\\Border line");
+    EXPECT(successorFromJson(with(sha.c_str(), std::string(64, 'C')), s) && s.exeSha256 == sha);   // read in lower case
+    // a build that is not meant to take over yet has a record too: it is read, and does not replace anything
+    EXPECT(successorFromJson(with("[\"NeonTide\"]", "[]"), s) && !s.replaces);
+    EXPECT(successorFromJson(with("\"replaces\": [\"NeonTide\"], ", ""), s) && !s.replaces);
+    EXPECT(successorFromJson(with("[\"NeonTide\"]", "\"NeonTide\""), s) && !s.replaces);
+    EXPECT(successorFromJson(with("[\"NeonTide\"]", "[\"Other\", 1, \"NeonTide\"]"), s) && s.replaces);
+    // no version, no commit: still a build
+    EXPECT(successorFromJson(with("0.1.0", ""), s) && s.version.empty() && successorLabel(s) == "bcb8a71");
+    EXPECT(successorFromJson(with(kHead, "unknown"), s) && s.commit.empty() && successorLabel(s) == "0.1.0" && successorKey(s) == sha);
+    s = Successor();
+    EXPECT(successorLabel(s) == "without a version");
+    // refused: another product, a program or file outside its folder, a folder that is not on a drive, missing facts
+    const struct { const char *from, *to; } refused[] = {
+        {"\"product\": \"Borderline\"", "\"product\": \"Other\""},
+        {"\"product\": \"Borderline\", ", ""},
+        {"\"exe\": \"Borderline.exe\"", "\"exe\": \"..\\\\Borderline.exe\""},
+        {"\"exe\": \"Borderline.exe\"", "\"exe\": \"C:\\\\Windows\\\\notepad.exe\""},
+        {"\"exe\": \"Borderline.exe\"", "\"exe\": \"\\\\Borderline.exe\""},
+        {"\"exe\": \"Borderline.exe\"", "\"exe\": \"a\\\\.\\\\Borderline.exe\""},
+        {"\"exe\": \"Borderline.exe\"", "\"exe\": \"Borderline.bat\""},
+        {"\"exe\": \"Borderline.exe\"", "\"exe\": \"\""},
+        {"\"exe_size\": 278528", "\"exe_size\": 0"},
+        {"\"exe_size\": 278528", "\"exe_size\": \"278528\""},
+        {"\"exe_sha256\": \"cc", "\"exe_sha256\": \"c"},
+        {"D:\\\\Borderline\\\\Builds\\\\Latest", "Builds\\\\Latest"},
+        {"D:\\\\Borderline\\\\Builds\\\\Latest", "\\\\\\\\server\\\\share\\\\Latest"},
+        {"D:\\\\Borderline\\\\Builds\\\\Latest", "D:\\\\"},
+        {"D:\\\\Borderline\\\\Builds\\\\Latest", "D:\\\\Builds\\\\..\\\\Windows"},
+        {"Borderline/Binaries/Win64/Borderline.exe", "../secret.txt"},
+        {"Borderline/Binaries/Win64/Borderline.exe", "Borderline//x"},
+        {"\"size\": 201326592", "\"size\": -1"},
+        {"\"size\": 201326592", "\"bytes\": 5"},
+        {"\"files\": [", "\"files\": 5, \"x\": ["},
+    };
+    for (const auto& r : refused) {
+        why.clear();
+        EXPECT(!successorFromJson(with(r.from, r.to), s, &why) && !why.empty() && s.root.empty());
+    }
+    EXPECT(!successorFromJson("", s) && !successorFromJson("[]", s) && !successorFromJson("{}", s) && !successorFromJson(good + "x", s));
+    // paths
+    const char* folders[] = {"C:\\a", "z:\\Games\\My game (1)\\Latest"};
+    for (const char* p : folders) EXPECT(driveFolderValid(p));
+    const char* badFolders[] = {"", "C:", "C:\\", "C:a\\b", "\\a\\b", "\\\\s\\d\\e", "1:\\a", "C:/a", "C:\\a\\", "C:\\a\\\\b", "C:\\a\\..", "C:\\a.", "C:\\a \\b", "C:\\a?b", "C:\\a\nb"};
+    for (const char* p : badFolders) EXPECT(!driveFolderValid(p));
+    EXPECT(insidePathValid("a\\b c\\d.pak") && insidePathValid("x") && !insidePathValid("") && !insidePathValid("a\\") && !insidePathValid("\\a") && !insidePathValid("a:b"));
+    EXPECT(insidePathValid("..a\\b..c") && !insidePathValid("a\\...") && !insidePathValid(std::string(1025, 'a')));
+    // the note about a build that did not start is only for that build
+    std::string note = successorFailedRecord(first, "it closed after 3 s with exit code 0xC0000005"), reason;
+    EXPECT(successorFailedMatches(note, first, &reason) && reason == "it closed after 3 s with exit code 0xC0000005");
+    Successor newer = first;
+    newer.commit = kPr52;
+    EXPECT(!successorFailedMatches(note, newer));
+    newer = first;
+    newer.exeSha256 = std::string(64, 'd');
+    EXPECT(!successorFailedMatches(note, newer) && !successorFailedMatches("", first) && !successorFailedMatches("build=\n", Successor()));
+    // did it start? an error in the first minute says no; a quick goodbye, a later crash and Windows closing say yes
+    EXPECT(successorStartFailed(1, 0) && successorStartFailed(0xC0000005ul, 59999) && !successorStartFailed(0, 10));
+    EXPECT(!successorStartFailed(0xC0000005ul, 60000) && !successorStartFailed(0x40010004ul, 5000));
+}
+
 int main(int argc, char** argv) {
     std::string dir = __FILE__;
     size_t slash = dir.find_last_of("/\\");
@@ -555,6 +641,7 @@ int main(int argc, char** argv) {
     testPe();
     testUrls();
     testRecords();
+    testSuccessor();
     testPayload();
     for (const std::string& path : programs) {
         std::string data = readFile(path), why;

@@ -548,7 +548,7 @@ void drawLoading(MenuState& st, const Layout& L, float dt, float t) {
 // ------------------------------------------------------------------------------------------------------------------
 // Game version and update notice: the top-right corner of the main menu (with its button), one line in the pause menu
 u32 updateAccent(const UpdateNotice& u) {
-    if (u.kind == UPD_READY) return kPink;
+    if (u.kind == UPD_READY || u.kind == UPD_SUCCESSOR) return kPink;
     return u.kind == UPD_FAILED || u.kind == UPD_BLOCKED ? kGold : kCyan;
 }
 
@@ -665,7 +665,8 @@ MenuAction drawUpdateCorner(const MenuState& st, const Layout& L, const Nav& n, 
         I.updatedY = -1.f;
     }
     if (u.kind == UPD_NONE || u.kind == UPD_CHECKING) return act;
-    bool working = u.kind == UPD_DOWNLOADING || u.kind == UPD_UNPACKING || u.kind == UPD_BUILDING, ready = u.kind == UPD_READY;
+    bool working = u.kind == UPD_DOWNLOADING || u.kind == UPD_UNPACKING || u.kind == UPD_BUILDING;
+    bool ready = u.kind == UPD_READY, successor = u.kind == UPD_SUCCESSOR;
     const char* title = "UPDATE AVAILABLE";
     std::string message, right;
     switch (u.kind) {
@@ -689,6 +690,10 @@ MenuAction drawUpdateCorner(const MenuState& st, const Layout& L, const Nav& n, 
     case UPD_FAILED:
         title = "UPDATE BUILD FAILED";
         message = "Neon Tide keeps running this version.";
+        break;
+    case UPD_SUCCESSOR:
+        title = "BORDERLINE IS READY";
+        message = u.detail;
         break;
     default: message = u.detail; break;
     }
@@ -726,7 +731,7 @@ MenuAction drawUpdateCorner(const MenuState& st, const Layout& L, const Nav& n, 
         return act;
     }
     // the button: a click, U on the keyboard or Y on a controller
-    const char* label = ready ? "RESTART NOW" : (u.kind == UPD_FAILED ? "OPEN LOG" : "OPEN HELP PAGE");
+    const char* label = ready ? "RESTART NOW" : successor ? "START BORDERLINE" : (u.kind == UPD_FAILED ? "OPEN LOG" : "OPEN HELP PAGE");
     const char* key = n.pad ? "Y" : "U";
     TextStyle ls = style(FONT_HEADING, 20.f * sc, kWhite);
     ls.tracking = 0.08f;
@@ -740,7 +745,7 @@ MenuAction drawUpdateCorner(const MenuState& st, const Layout& L, const Nav& n, 
     ls.color = withAlpha(hov ? kWhite : kText, a);
     text(bx + gw + 28.f * sc, by + bh * 0.5f - ls.size * 0.56f, label, ls);
     bool pressed = dialogFree && n.in && (n.in->pressed(KEY_U) || n.in->pad.pressed(PAD_Y));
-    if ((hov && n.click) || pressed) act.type = ready ? MA_UPDATE_RESTART : MA_UPDATE_OPEN;
+    if ((hov && n.click) || pressed) act.type = ready || successor ? MA_UPDATE_RESTART : MA_UPDATE_OPEN;
     return act;
 }
 
@@ -756,6 +761,7 @@ void drawUpdateLine(const MenuState& st, const Layout& L, float a) {
     case UPD_READY: line = "Update" + c + " is ready, it installs the next time you start Neon Tide."; break;
     case UPD_FAILED: line = "Update" + c + " could not be built: the main menu opens its log."; break;
     case UPD_BLOCKED: line = "Update" + c + " available: the main menu says what building it needs."; break;
+    case UPD_SUCCESSOR: line = "Borderline is ready: the main menu starts it."; break;
     default: return;   // (nothing while checking)
     }
     float sc = L.s, y = L.H - 62.f * sc;

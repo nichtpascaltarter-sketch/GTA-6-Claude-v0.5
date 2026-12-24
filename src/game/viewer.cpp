@@ -513,12 +513,12 @@ struct Viewer {
                 m.canSave = true;
                 // update notice by shot name: updcheck (checking), updget (downloading, 2.4 MB), updunpack, updbuild
                 // (building for 2:31), updready (Restart now), updfail (build failed: Open log), updtools (no compiler:
-                // Open help page); updlong: many long pull request titles
+                // Open help page), updnext (Start Borderline); updlong: many long pull request titles
                 m.update = UI::UpdateNotice();
-                const char* const kUpdShots[] = {"updcheck", "updget", "updunpack", "updbuild", "updready", "updfail", "updtools"};
+                const char* const kUpdShots[] = {"updcheck", "updget", "updunpack", "updbuild", "updready", "updfail", "updtools", "updnext"};
                 const UI::UpdateNoticeKind kUpdKinds[] = {UI::UPD_CHECKING, UI::UPD_DOWNLOADING, UI::UPD_UNPACKING, UI::UPD_BUILDING,
-                                                          UI::UPD_READY,    UI::UPD_FAILED,      UI::UPD_BLOCKED};
-                for (int k = 0; k < 7; k++)
+                                                          UI::UPD_READY,    UI::UPD_FAILED,      UI::UPD_BLOCKED,   UI::UPD_SUCCESSOR};
+                for (int k = 0; k < 8; k++)
                     if (has(kUpdShots[k])) m.update.kind = kUpdKinds[k];
                 if (m.update.kind != UI::UPD_NONE) {
                     m.update.commit = "5ad2c3e";
@@ -528,6 +528,10 @@ struct Viewer {
                     m.update.bytes = 2516582;
                     m.update.seconds = 151;
                     m.update.detail = "Updates are built from source and need a C++ compiler: Visual Studio Build Tools (free) or w64devkit.";
+                    if (m.update.kind == UI::UPD_SUCCESSOR) {
+                        m.update.changes = "Version 0.1.0 (5ad2c3e)";
+                        m.update.detail = "It takes Neon Tide's place the next time you start. Hold Shift while starting to play Neon Tide.";
+                    }
                 }
                 m.money = hs.money;
                 m.timeOfDay = 17.6f;

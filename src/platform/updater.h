@@ -19,12 +19,24 @@
 // main's newest once. A build that is not behind main (identical, ahead of it, on another branch, or a commit GitHub
 // does not know) does not update.
 //
+// The handover: Borderline is the game that takes Neon Tide's place. When a Borderline build is ready on this PC (its
+// record, %LOCALAPPDATA%\Borderline\install.json, is written last by Borderline's own tools: update_logic.h, Successor),
+// the start above goes on differently: the build is checked (every file and its size, the program's SHA-256) and starts
+// in Neon Tide's place, while this process waits behind it without a window and afterwards looks for updates as usual.
+// A Borderline that cannot start (Windows refuses it, or it ends with an error within its first minute) is noted, a
+// message says so and Neon Tide starts instead; the same build is not tried again by itself, a newer one is. The first
+// time, a message says what happens and how to get Neon Tide back: with Shift held down while starting, or
+// --neon-tide, Neon Tide starts; with Automatic Updates off it always does. The main menu offers a Borderline build that
+// became ready meanwhile or did not start ("Start Borderline"). Nothing of Neon Tide is deleted.
+//
 // Automated runs (--autotest, --benchmark, --shot ... see automatedRun) never update, nor do --no-update and
 // Settings > Gameplay > Automatic Updates Off. Network, file and build errors only go to the log and the notice.
 // Test hooks: --update-url <url> asks another server instead of api.github.com and github.com (plain http only to this
 // machine) and also checks during automated runs, never installing there; --update-test installs a pending update or
 // else checks, downloads, builds and verifies one, without a window, and exits (0 pending or installed, 1 no update,
-// 2 not built); --update-bundled builds with the bundled compiler even when another one is installed.
+// 2 not built); --update-bundled builds with the bundled compiler even when another one is installed; --handover-test
+// does only the handover, without messages, and exits (0 Borderline ran or runs already, 1 Neon Tide would start,
+// 2 Borderline did not start). With --datadir the record is <folder>\Borderline\install.json.
 #pragma once
 #include <string>
 #include <vector>
@@ -35,8 +47,8 @@ struct MenuAction;
 }
 
 namespace Updater {
-// First thing in WinMain: installs a verified build and starts it (true: return exitCode from WinMain), and runs
-// --update-test. Opens the log when it does anything.
+// First thing in WinMain: installs a verified build and starts it, or hands over to Borderline (true: return exitCode
+// from WinMain), and runs --update-test and --handover-test. Opens the log when it does anything.
 bool beforeStart(int& exitCode);
 // After the window opens: the background check (logs why it is skipped)
 void startCheck();
@@ -54,11 +66,12 @@ struct Installed {
 };
 bool takeInstalled(Installed& out);
 // Every menu frame, after Menus::update: fills the update notice for the next frame, follows Settings > Gameplay >
-// Automatic Updates, opens the build log or the help page, and turns "Restart now" into MA_QUIT_GAME (the restart
-// follows shutdown)
+// Automatic Updates, opens the build log or the help page, and turns "Restart now" and "Start Borderline" into
+// MA_QUIT_GAME (the restart follows shutdown)
 void menuFrame(UI::MenuState& menu, UI::MenuAction& act);
-// The game loop ended: a running check or build stops and no longer logs. True when the player chose "Restart now".
+// The game loop ended: a running check or build stops and no longer logs. True when the player chose "Restart now" or
+// "Start Borderline".
 bool stop();
-// After shutdown, following "Restart now": installs the build and starts the game again
+// After shutdown, following one of the two: installs a built update and starts the game again (which then hands over)
 void restart();
 }  // namespace Updater

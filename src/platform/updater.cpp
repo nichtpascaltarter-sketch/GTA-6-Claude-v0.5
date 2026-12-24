@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <winhttp.h>
 #include <bcrypt.h>
 #include <atomic>
@@ -40,6 +41,8 @@ const long long kMaxArchiveBytes = 256ll << 20;
 const DWORD kUnpackTimeoutMs = 10u * 60u * 1000u, kBuildTimeoutMs = 60u * 60u * 1000u, kProbeTimeoutMs = 30u * 1000u;
 // Set for the process an update starts: the commit it was updated from (its log continues the old one)
 const wchar_t* const kEnvUpdatedFrom = L"NEONTIDE_UPDATED_FROM";
+// Set for the process the main menu's "Start Borderline" starts: it hands over whatever held that back at a usual start
+const wchar_t* const kEnvHandover = L"NEONTIDE_HANDOVER";
 
 enum Phase : int { PH_IDLE = 0, PH_CHECKING, PH_DOWNLOADING, PH_UNPACKING, PH_BUILDING, PH_READY, PH_FAILED, PH_BLOCKED, PH_DONE };
 enum CheckResult : int { CR_NONE = 0, CR_READY, CR_FAILED };   // --update-test exit codes 1, 0, 2
@@ -65,7 +68,9 @@ Shared& shared() {
 }
 
 // Main-thread state
-bool g_restart = false;          // "Restart now" chosen
+bool g_restart = false;          // "Restart now" or "Start Borderline" chosen
+bool g_handover = false;         // it was "Start Borderline"
+std::string g_handoverProblem;   // why Borderline did not take over at this start, "" when nothing stood in its way
 bool g_noCheck = false;          // no check this session (an update was just installed but does not report its commit)
 bool g_allowLocalHttp = false;   // --update-url
 int g_lastSetting = -1;          // Automatic Updates as the menus last showed it (-1 before the first menu frame)
@@ -485,6 +490,14 @@ std::string takeUpdatedFrom() {
     SetEnvironmentVariableW(kEnvUpdatedFrom, nullptr);
     std::string v = narrow(std::wstring(buf, n));
     return isCommitSha(v) || v == "unknown" ? v : std::string();
+}
+
+// "Start Borderline" started this process (NEONTIDE_HANDOVER), taken out of the environment like the commit above
+bool takeHandover() {
+    wchar_t buf[8];
+    DWORD n = GetEnvironmentVariableW(kEnvHandover, buf, 8);
+    if (n > 0) SetEnvironmentVariableW(kEnvHandover, nullptr);
+    return n == 1 && buf[0] == L'1';
 }
 
 // The new build's first start: <exe>.updated.json, the record the install kept, says what the update brought (the main
@@ -1407,6 +1420,237 @@ void launch(const Config& cfg) {
     }
 }
 
+// ------------------------------------------------------------------------------------------------------------------
+// The handover (update_logic.h: Successor): a Borderline build that is ready on this PC takes Neon Tide's place
+enum HandoverState : int { HO_NONE = 0, HO_READY, HO_FAILED_BEFORE };
+enum HandoverResult : int { HR_NEON_TIDE = 0, HR_PLAYED, HR_RUNNING };   // what this start became (handOver)
+
+// %LOCALAPPDATA%\Borderline\install.json; test runs with their own data folder look under that one, never at the player's
+std::wstring successorRecordPath() {
+    const wchar_t* const kRecord = L"Borderline\\install.json";
+    std::string over = Platform::dataDirOverride();
+    if (!over.empty()) return widen(over, CP_ACP) + kRecord;
+    wchar_t local[MAX_PATH] = {};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, local))) return std::wstring();
+    return std::wstring(local) + L"\\" + kRecord;
+}
+
+// Next to the update folders: the note about a build that did not start, and that Borderline has taken over once
+std::wstring successorNote(const wchar_t* name) {
+    std::wstring root = updatesRoot();
+    return root.empty() ? std::wstring() : root + name;
+}
+const wchar_t* const kNoteFailed = L"borderline_failed.txt";
+const wchar_t* const kNoteStarted = L"borderline_started.txt";
+
+// The Borderline build that is to take Neon Tide's place. HO_NONE without `why`: there is none (no record, or one of a
+// build that is not meant for players yet). HO_NONE with `why`: its record or files are not in order. HO_FAILED_BEFORE:
+// it did not start last time (`why`). `full` checks every file's size and the program's SHA-256; otherwise only the
+// program's size (the main menu looks every few seconds).
+HandoverState findSuccessor(Successor& s, std::string& why, bool full) {
+    why.clear();
+    s = Successor();
+    std::wstring record = successorRecordPath();
+    if (record.empty() || !fileExists(record)) return HO_NONE;
+    std::string text, note;
+    if (!readSmallFile(record, text, 8u << 20)) {
+        why = "its record " + narrow(record) + " cannot be read";
+        return HO_NONE;
+    }
+    if (!successorFromJson(text, s, &why)) {
+        why = "its record " + narrow(record) + " is " + why;
+        return HO_NONE;
+    }
+    if (!s.replaces) return HO_NONE;
+    std::wstring root = widen(s.root) + L"\\", program = root + widen(s.exe);
+    long long size = fileSize(program);
+    if (size != s.exeSize) {
+        why = size < 0 ? narrow(program) + " is missing" : StrFormat("%s has %lld bytes instead of %lld", narrow(program).c_str(), size, s.exeSize);
+        return HO_NONE;
+    }
+    if (full) {
+        for (const SuccessorFile& f : s.files) {
+            size = fileSize(root + widen(f.path));
+            if (size == f.size) continue;
+            why = size < 0 ? f.path + " is missing" : StrFormat("%s has %lld bytes instead of %lld", f.path.c_str(), size, f.size);
+            return HO_NONE;
+        }
+        std::string hex, peWhy;
+        std::vector<uint8_t> head;
+        bool found = false;
+        if (!hashFile(program, hex, head, size, "", found)) why = narrow(program) + " cannot be read";
+        else if (hex != s.exeSha256) why = narrow(program) + " does not have its SHA-256";
+        else if (!peImageValid(head.data(), head.size(), (uint64_t)size, &peWhy)) why = narrow(program) + " is not a Windows program: " + peWhy;
+        if (!why.empty()) return HO_NONE;
+    }
+    std::wstring failed = successorNote(kNoteFailed);
+    if (!failed.empty() && readSmallFile(failed, note, 4096) && successorFailedMatches(note, s, &why)) return HO_FAILED_BEFORE;
+    return HO_READY;
+}
+
+// A visible window of a program from this folder (Borderline's, when it runs already), nullptr for none
+HWND windowOfProgramIn(const std::wstring& folder) {
+    struct Search {
+        std::wstring folder;
+        HWND found;
+    } search = {folder + L"\\", nullptr};
+    EnumWindows(
+        [](HWND w, LPARAM p) -> BOOL {
+            Search& q = *(Search*)p;
+            DWORD pid = 0;
+            if (!IsWindowVisible(w) || !GetWindowThreadProcessId(w, &pid)) return TRUE;
+            HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            if (!process) return TRUE;
+            wchar_t path[1024];
+            DWORD n = 1024;
+            bool named = QueryFullProcessImageNameW(process, 0, path, &n) != 0;
+            CloseHandle(process);
+            if (!named || n <= q.folder.size()) return TRUE;
+            if (CompareStringOrdinal(path, (int)q.folder.size(), q.folder.c_str(), (int)q.folder.size(), TRUE) != CSTR_EQUAL) return TRUE;
+            q.found = w;
+            return FALSE;
+        },
+        (LPARAM)&search);
+    return search.found;
+}
+
+// One Borderline at a time: starting Neon Tide again while it loads or runs opens no second one
+struct HandoverLock {
+    HANDLE h = nullptr;
+    bool held = false;
+    HandoverLock() {
+        h = CreateMutexW(nullptr, FALSE, L"Local\\NeonTide-handover");
+        held = !h || WaitForSingleObject(h, 0) != WAIT_TIMEOUT;   // (without a mutex, no lock)
+    }
+    void release() {
+        if (held && h) ReleaseMutex(h);
+        if (h) CloseHandle(h);
+        h = nullptr;
+        held = false;
+    }
+    ~HandoverLock() { release(); }
+    HandoverLock(const HandoverLock&) = delete;
+    HandoverLock& operator=(const HandoverLock&) = delete;
+};
+
+// Starts the Borderline build that takes Neon Tide's place, and waits until it closes. HR_PLAYED: it ran and closed.
+// HR_RUNNING: it was running already, and its window is in front now. After both this start is over, with exitCode for
+// WinMain. HR_NEON_TIDE: Neon Tide starts as usual (there is no such build, the player wants Neon Tide, or Borderline
+// did not start: then a message says so and the build is not tried again by itself).
+// forced: the menu's "Start Borderline". test: --handover-test, without messages.
+HandoverResult handOver(bool forced, bool test, int& exitCode) {
+    exitCode = 1;   // (--handover-test: Neon Tide would start)
+    auto say = [&](const std::string& text, UINT icon) {
+        if (!test) MessageBoxW(nullptr, widen(text).c_str(), L"Neon Tide", MB_OK | MB_SETFOREGROUND | icon);
+    };
+    auto stay = [&](const std::string& why) {   // Neon Tide starts: the reason goes to the log and the main menu
+        LOG("Handover: Neon Tide starts: %s", why.c_str());
+        g_handoverProblem = why;
+        if (forced) say("Borderline cannot start: " + why + ".\n\nNeon Tide opens instead.", MB_ICONWARNING);
+        return HR_NEON_TIDE;
+    };
+    Successor s;
+    std::string why;
+    HandoverState state = findSuccessor(s, why, true);
+    if (state == HO_NONE && why.empty()) {
+        if (forced) return stay("there is no build of it on this PC any more");
+        if (test) LOG("Handover: there is no Borderline build on this PC that takes Neon Tide's place");
+        return HR_NEON_TIDE;
+    }
+    if (state == HO_NONE) return stay(why);
+    std::string label = successorLabel(s);
+    if (!forced && Platform::hasArg("neon-tide")) {
+        LOG("Handover: Borderline %s is ready, but --neon-tide starts Neon Tide", label.c_str());
+        return HR_NEON_TIDE;
+    }
+    if (!forced && !test && (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
+        LOG("Handover: Borderline %s is ready, but Shift is held down: Neon Tide starts", label.c_str());
+        return HR_NEON_TIDE;
+    }
+    if (state == HO_FAILED_BEFORE && !forced) return stay("it did not start last time (" + why + ")");
+    // it runs already (or still loads): its window comes to the front, and there is no second one
+    HandoverLock lock;
+    HWND window = windowOfProgramIn(widen(s.root));
+    if (!lock.held || window) {
+        LOG("Handover: Borderline is running already%s", window ? "" : ", without a window yet");
+        if (window) {
+            if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
+            SetForegroundWindow(window);
+        } else {
+            say("Borderline is starting, or still running without a window.\n\nIf it does not appear, end Borderline in Task Manager. To play Neon "
+                "Tide, hold Shift while you start it.", MB_ICONINFORMATION);
+        }
+        exitCode = 0;
+        return HR_RUNNING;
+    }
+    // the first time says what happens from now on, and how to get Neon Tide back
+    std::wstring started = successorNote(kNoteStarted), failed = successorNote(kNoteFailed);
+    if (!forced && !started.empty() && !fileExists(started))
+        say("Borderline is ready and takes Neon Tide's place: from now on, starting Neon Tide opens Borderline.\n\n"
+            "To play Neon Tide again, hold Shift while you start it. Your Neon Tide saves stay where they are.", MB_ICONINFORMATION);
+    std::wstring root = widen(s.root), program = root + L"\\" + widen(s.exe), cmd = L"\"" + program + L"\"";
+    std::vector<wchar_t> line(cmd.begin(), cmd.end());
+    line.push_back(L'\0');
+    STARTUPINFOW si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    AllowSetForegroundWindow(ASFW_ANY);   // (its window opens in front, as if the player had started it directly)
+    ULONGLONG start = GetTickCount64();
+    if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, root.c_str(), &si, &pi)) {
+        why = StrFormat("Windows did not start it, error %lu", GetLastError());
+    } else {
+        CloseHandle(pi.hThread);
+        LOG("Handover: started Borderline %s (%s)", label.c_str(), narrow(program).c_str());
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        DWORD code = 0;
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hProcess);
+        ULONGLONG ran = GetTickCount64() - start;
+        LOG("Handover: Borderline closed after %.0f s with exit code 0x%08lX", (double)ran / 1000.0, (unsigned long)code);
+        if (successorStartFailed(code, ran)) why = StrFormat("it closed after %.0f s with exit code 0x%08lX", (double)ran / 1000.0, (unsigned long)code);
+        else why.clear();
+    }
+    lock.release();
+    if (!why.empty()) {
+        if (!failed.empty()) writeFileReplacing(failed, successorFailedRecord(s, why));
+        LOG("Handover: Borderline %s did not start (%s): Neon Tide starts, and this build is not tried again by itself", label.c_str(), why.c_str());
+        g_handoverProblem = "it did not start (" + why + ")";
+        say("Borderline did not start: " + why + ".\n\nNeon Tide opens instead.", MB_ICONWARNING);
+        exitCode = 2;
+        return HR_NEON_TIDE;
+    }
+    if (!failed.empty()) DeleteFileW(failed.c_str());
+    if (!started.empty()) writeFileReplacing(started, successorLabel(s) + "\n");
+    exitCode = 0;
+    return HR_PLAYED;
+}
+
+// What the main menu says about Borderline (`show`: there is something to say): looked up every few seconds, because a
+// build can become ready while Neon Tide runs
+struct SuccessorNotice {
+    bool show = false;
+    std::string changes, detail;
+};
+const SuccessorNotice& successorNotice() {
+    static SuccessorNotice n;
+    static ULONGLONG next = 0;
+    ULONGLONG now = GetTickCount64();
+    if (now < next) return n;
+    next = now + 5000;
+    n = SuccessorNotice();
+    Successor s;
+    std::string why;
+    if (skipReason(false)[0]) return n;
+    HandoverState state = findSuccessor(s, why, false);
+    if (state == HO_NONE) return n;
+    n.show = true;
+    n.changes = "Version " + successorLabel(s);
+    if (!g_handoverProblem.empty()) n.detail = "It could not take Neon Tide's place at this start: " + asciiText(g_handoverProblem) + ".";
+    else if (state == HO_FAILED_BEFORE) n.detail = "It did not start last time: " + asciiText(why) + ".";
+    else n.detail = "It takes Neon Tide's place the next time you start. Hold Shift while starting to play Neon Tide.";
+    return n;
+}
+
 // A page or file in the shell, from a short thread of its own (the shell may take a moment)
 void openInShell(const std::wstring& target) {
     if (target.empty()) return;
@@ -1437,13 +1681,21 @@ bool beforeStart(int& exitCode) {
             g_noCheck = true;
         }
     }
-    bool test = Platform::hasArg("update-test");
+    bool test = Platform::hasArg("update-test"), handoverTest = !test && Platform::hasArg("handover-test"), forced = takeHandover();
     // the new build's first start reads what the update brought (automated runs leave the record alone)
-    if (!test && !automatedRun()) readInstalled(from);
-    if (!test && skipReason(false)[0]) return false;   // nothing else: automated runs open their log as before
+    if (!test && !handoverTest && !automatedRun()) readInstalled(from);
+    const char* skip = skipReason(false);
+    if (!test && !handoverTest && skip[0]) return false;   // nothing else: automated runs open their log as before
     Platform::initLog(false);
     std::wstring exe = exePath();
     if (exe.empty()) return false;
+    if (handoverTest) {   // only the handover: 0 Borderline ran, 1 Neon Tide would start, 2 Borderline did not start
+        exitCode = 1;
+        if (skip[0]) LOG("Handover: no handover (%s)", skip);
+        else handOver(forced, true, exitCode);
+        LOG("Handover test: done (%d)", exitCode);
+        return true;
+    }
     if (test) LOG("Updater test: running %s (commit %s) from %s", NT_VERSION, commitLabel(NT_COMMIT).c_str(), narrow(exe).c_str());
     DeleteFileW((exe + L".download").c_str());   // left by a copy that did not finish
     std::string installed;
@@ -1454,7 +1706,17 @@ bool beforeStart(int& exitCode) {
         exitCode = started || !test ? 0 : 2;
         return true;
     }
-    if (!test) return false;
+    if (!test) {
+        // Borderline takes over when it is ready here. This process waits behind it without a window and then does what
+        // a start of Neon Tide does in the background: main's newer source builds and installs at the next start, so
+        // the handover itself stays up to date.
+        HandoverResult r = handOver(forced, false, exitCode);
+        if (r == HR_NEON_TIDE) return false;
+        const char* why = r == HR_RUNNING ? "Borderline is running: the start that opened it looks for updates once it closes" : skipReason(true);
+        if (g_noCheck || why[0]) LOG("Updater: no update check (%s)", why[0] ? why : "the installed update does not report a new commit");
+        else runCheck(makeConfig(exe));
+        return true;
+    }
     // --update-test: one check, download, build and verification on this thread
     CheckResult r = g_noCheck ? CR_NONE : runCheck(makeConfig(exe));
     static const char* const kResults[] = {"no update", "update built and verified, it installs at the next start", "update not built"};
@@ -1528,11 +1790,22 @@ void menuFrame(UI::MenuState& menu, UI::MenuAction& act) {
             n.changes = S.changes;
             n.detail = S.detail;
         }
+        const SuccessorNotice& next = successorNotice();   // (Borderline comes before Neon Tide's own update)
+        if (next.show) {
+            n = UI::UpdateNotice();
+            n.kind = UI::UPD_SUCCESSOR;
+            n.changes = next.changes;
+            n.detail = next.detail;
+        }
     }
     menu.update = n;
     if (act.type == UI::MA_UPDATE_RESTART) {
         act.type = UI::MA_NONE;
-        if (on && phase == PH_READY) {
+        if (on && n.kind == UI::UPD_SUCCESSOR) {
+            LOG("Handover: the player starts Borderline from the main menu");
+            g_restart = g_handover = true;
+            act.type = UI::MA_QUIT_GAME;   // the game shuts down as usual; WinMain then starts it again, and it hands over
+        } else if (on && phase == PH_READY) {
             LOG("Updater: restarting into %s", n.commit.c_str());
             g_restart = true;
             act.type = UI::MA_QUIT_GAME;   // the game shuts down as usual; WinMain then installs and restarts
@@ -1570,7 +1843,8 @@ void restart() {
     std::wstring exe = exePath();
     std::string installed;
     bool ok = installPending(exe, installed);
-    if (!ok) LOG("Updater: restarting without the update");
+    if (!ok && !g_handover) LOG("Updater: restarting without the update");
+    if (g_handover) SetEnvironmentVariableW(kEnvHandover, L"1");
     if (!relaunch(exe, ok ? NT_COMMIT : nullptr)) askToStartAgain(ok, false);
 }
 

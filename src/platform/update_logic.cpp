@@ -856,6 +856,115 @@ std::string failedToolchain(const std::string& record) {
 }
 
 // ------------------------------------------------------------------------------------------------------------------
+// The handover: the record of the Borderline build that takes Neon Tide's place
+namespace logic_detail {
+const size_t kMaxSuccessorFiles = 20000, kMaxSuccessorPath = 1024;
+const unsigned long long kSuccessorStartMs = 60ull * 1000ull;   // an error in the first minute: it did not start
+const char* const kSuccessorProduct = "Borderline";
+const char* const kSuccessorReplaces = "NeonTide";
+
+std::string backslashes(std::string s) {
+    for (char& c : s)
+        if (c == '/') c = '\\';
+    return s;
+}
+
+// Each part of a path between backslashes: not empty, no "." or "..", no character a file name cannot have, no dot or
+// space at its end (Windows drops those, so the name would mean another file)
+bool partsValid(const std::string& path) {
+    size_t i = 0;
+    while (i <= path.size()) {
+        size_t e = path.find('\\', i);
+        if (e == std::string::npos) e = path.size();
+        std::string part = path.substr(i, e - i);
+        if (part.empty() || part == "." || part == ".." || part.back() == '.' || part.back() == ' ') return false;
+        for (char c : part)
+            if ((unsigned char)c < 32 || c == 127 || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || c == '/')
+                return false;
+        i = e + 1;
+    }
+    return true;
+}
+}  // namespace logic_detail
+
+bool driveFolderValid(const std::string& path) {
+    if (path.size() < 4 || path.size() > kMaxSuccessorPath || path[1] != ':' || path[2] != '\\') return false;
+    char d = path[0];
+    if (!((d >= 'A' && d <= 'Z') || (d >= 'a' && d <= 'z'))) return false;
+    return partsValid(path.substr(3));
+}
+
+bool insidePathValid(const std::string& path) { return !path.empty() && path.size() <= kMaxSuccessorPath && partsValid(path); }
+
+bool successorFromJson(const std::string& text, Successor& out, std::string* why) {
+    out = Successor();
+    auto refuse = [&](const std::string& reason) {
+        out = Successor();
+        if (why) *why = reason;
+        return false;
+    };
+    Json j;
+    std::string err;
+    bool bom = startsWith(text, "\xEF\xBB\xBF");   // (Windows PowerShell puts one in front of UTF-8 text)
+    if (!parseJson(bom ? text.substr(3) : text, j, &err)) return refuse("not JSON: " + err);
+    if (j.type != JSON_OBJECT || j.getString("product") != kSuccessorProduct) return refuse("not a Borderline record");
+    Successor s;
+    s.version = asciiText(j.getString("version")).substr(0, 40);
+    s.commit = lower(j.getString("commit"));
+    if (!isCommitSha(s.commit)) s.commit.clear();
+    s.root = withoutTrailingSlashes(backslashes(j.getString("root")));
+    s.exe = backslashes(j.getString("exe"));
+    s.exeSize = j.getInt("exe_size", -1);
+    s.exeSha256 = lower(j.getString("exe_sha256"));
+    if (!driveFolderValid(s.root)) return refuse("its folder is not on a drive of this PC");
+    if (!insidePathValid(s.exe) || !endsWith(lower(s.exe), ".exe")) return refuse("its program is not inside its folder");
+    if (s.exeSize <= 0 || !isSha256Hex(s.exeSha256)) return refuse("its program has no size or SHA-256");
+    if (const Json* files = j.get("files")) {
+        if (files->type != JSON_ARRAY || files->items.size() > kMaxSuccessorFiles) return refuse("its file list is not one");
+        for (const Json& e : files->items) {
+            SuccessorFile f;
+            f.path = backslashes(e.getString("path"));
+            f.size = e.getInt("size", -1);
+            if (!insidePathValid(f.path) || f.size < 0) return refuse("its file list names a file that is not inside its folder");
+            s.files.push_back(f);
+        }
+    }
+    if (const Json* r = j.get("replaces"))
+        for (const Json& e : r->items)
+            if (e.type == JSON_STRING && e.str == kSuccessorReplaces) s.replaces = true;
+    out = s;
+    return true;
+}
+
+std::string successorLabel(const Successor& s) {
+    std::string c = shortCommit(s.commit);
+    if (s.version.empty()) return c.empty() ? std::string("without a version") : c;
+    return c.empty() ? s.version : s.version + " (" + c + ")";
+}
+
+std::string successorKey(const Successor& s) { return s.exeSha256 + (s.commit.empty() ? std::string() : "-" + s.commit); }
+
+std::string successorFailedRecord(const Successor& s, const std::string& why) {
+    return "build=" + successorKey(s) + "\nwhy=" + asciiText(why) + "\n";
+}
+
+bool successorFailedMatches(const std::string& record, const Successor& s, std::string* why) {
+    bool match = false;
+    std::string reason;
+    for (const std::string& line : splitLines(record)) {
+        if (startsWith(line, "build=")) match = line.substr(6) == successorKey(s) && isSha256Hex(s.exeSha256);
+        if (startsWith(line, "why=")) reason = line.substr(4);
+    }
+    if (match && why) *why = reason;
+    return match;
+}
+
+bool successorStartFailed(unsigned long exitCode, unsigned long long ranMs) {
+    const unsigned long kWindowsEnding = 0x40010004ul;   // DBG_TERMINATE_PROCESS: the player signs out or shuts down
+    return exitCode != 0 && exitCode != kWindowsEnding && ranMs < kSuccessorStartMs;
+}
+
+// ------------------------------------------------------------------------------------------------------------------
 // The bundled compiler
 namespace logic_detail {
 const char kPayloadMagic[] = "NTPAYLD1";

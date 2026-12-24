@@ -50,6 +50,14 @@ jobs:
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
           if (-not $text.Contains($sha)) { Write-Error "bin\NeonTide.exe does not carry commit $sha"; exit 1 }
           Write-Output "bin\NeonTide.exe carries commit $sha"
+      - name: Test the handover to Borderline with the built exe (no graphics card needed)
+        shell: cmd
+        timeout-minutes: 6
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSINSTALL=%%i"
+          call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+          cl /nologo /std:c++17 /utf-8 /O2 /EHsc /W3 tests\updater\handover_test.cpp /Fe:build\handover_test.exe /Fo:build\handover_test.obj /link user32.lib shell32.lib || exit /b 1
+          build\handover_test.exe bin\NeonTide.exe || exit /b 1
       - name: Upload Windows executable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
