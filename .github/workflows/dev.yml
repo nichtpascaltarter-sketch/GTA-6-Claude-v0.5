@@ -42,3 +42,15 @@ jobs:
           cmake -S Core -B build\msvc -A x64 || exit /b 1
           cmake --build build\msvc --config Release || exit /b 1
           build\msvc\Release\core_tests.exe || exit /b 1
+
+  pc-scripts:
+    name: The PC's scripts in Windows PowerShell 5.1
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test the runner and the steps with a fake engine
+        shell: cmd
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\pc\tests\run_tests.ps1

@@ -95,6 +95,7 @@ function Protect-Text {
     param([AllowEmptyString()][string]$Text, [Parameter(Mandatory)][AllowEmptyCollection()]$Words, [switch]$KeepLines)
     $t = $Text
     if (-not $KeepLines) { $t = [regex]::Replace($t, $PrivateLines, '') }
+    $t = [regex]::Replace($t, '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}', '<e-mail>')
     # any profile folder, in any spelling of its path (also the short name in %TEMP% and doubled backslashes)
     $t = [regex]::Replace($t, '(?i)\b[A-Z]:(\\\\|\\|/)Users\1(?!Public\b|Default\b)[^\\/:*?"<>|\r\n]+', '%USERPROFILE%')
     foreach ($w in $Words) {
@@ -105,8 +106,7 @@ function Protect-Text {
         }
     }
     $t = [regex]::Replace($t, '\b(10\.\d{1,3}|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b', '<address>')
-    $t = [regex]::Replace($t, '(?i)\bfe80::[0-9a-f:%]+', '<address>')
-    [regex]::Replace($t, '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}', '<e-mail>')
+    [regex]::Replace($t, '(?i)\bfe80::[0-9a-f:%]+', '<address>')
 }
 
 # ---- a step's own frame ------------------------------------------------------------------------------------------------

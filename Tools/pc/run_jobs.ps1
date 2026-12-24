@@ -11,7 +11,7 @@ $root = Get-ProjectRoot
 $shell = (Get-Process -Id $PID).Path
 
 # one runner per PC: two would work in the same folder
-$mutex = New-Object Threading.Mutex $false, 'Local\Borderline-runner'
+$mutex = New-Object Threading.Mutex $false, "Local\Borderline-runner$env:BL_TEST_RUNNER"
 try { $mine = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
 if (-not $mine) { Write-Note 'Another window already runs Borderline''s jobs. This one ends.'; exit 1 }
 

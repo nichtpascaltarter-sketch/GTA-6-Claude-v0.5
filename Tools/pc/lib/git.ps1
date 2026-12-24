@@ -21,8 +21,18 @@ function Invoke-Git {
         $ErrorActionPreference = $preference
         foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) }
     }
+    $lines = @($lines | Where-Object { $_ -notmatch '^warning: .*(LF|CRLF) will be replaced by' })
     if ($global:GitExit -ne 0 -and -not $AllowFailure) { throw "git $($Arguments -join ' ') ended with $($global:GitExit): $($lines -join ' | ')" }
     $lines
+}
+
+function Read-Git {
+    # The first line of what git says. (Not (Invoke-Git ...)[0]: PowerShell gives a single line back as a plain text, and [0]
+    # of that is its first letter.)
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string[]]$Arguments, [hashtable]$Environment = @{})
+    $lines = @(Invoke-Git -Root $Root -Arguments $Arguments -Environment $Environment)
+    if ($lines.Count -eq 0) { throw "git $($Arguments -join ' ') said nothing" }
+    $lines[0]
 }
 
 function Update-Dev {
@@ -36,8 +46,8 @@ function Update-Dev {
         [void](Invoke-Git -Root $Root -Arguments '-c', 'user.name=borderline-pc', '-c', 'user.email=borderline-pc@users.noreply.github.com',
             'stash', 'push', '--message', "runner $(Get-UtcNow)")
     }
-    $head = (Invoke-Git -Root $Root -Arguments 'rev-parse', 'HEAD')[0]
-    $dev = (Invoke-Git -Root $Root -Arguments 'rev-parse', 'refs/remotes/origin/dev')[0]
+    $head = Read-Git $Root 'rev-parse', 'HEAD'
+    $dev = Read-Git $Root 'rev-parse', 'refs/remotes/origin/dev'
     if ($head -ne $dev) {
         [void](Invoke-Git -Root $Root -AllowFailure -Arguments 'merge-base', '--is-ancestor', $head, $dev)
         if ($global:GitExit -ne 0) { [void](Invoke-Git -Root $Root -Arguments 'branch', "local-$([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss'))", $head) }
@@ -93,7 +103,7 @@ function Limit-Text {
     $a = $Text.LastIndexOf("`n", [int]($Most / 3))
     $b = $Text.IndexOf("`n", $Text.Length - [int]($Most * 2 / 3))
     if ($a -lt 0) { $a = 0 }
-    if ($b -lt 0) { $b = $Text.Length }
+    $b = if ($b -lt 0) { $Text.Length } else { $b + 1 }
     $Text.Substring(0, $a) + "`n... $($b - $a) characters left out ...`n" + $Text.Substring($b)
 }
 
@@ -144,14 +154,14 @@ function Publish-Evidence {
         GIT_AUTHOR_DATE = (Get-UtcNow); GIT_COMMITTER_DATE = (Get-UtcNow)
     }
     [void](Invoke-Git -Root $Root -Environment $e -Arguments '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', "--work-tree=$folder", 'add', '--all', '--force', '.')
-    $tree = @(Invoke-Git -Root $Root -Environment $e -Arguments 'write-tree')[-1]
+    $tree = Read-Git $Root 'write-tree' $e
     $last = @(Invoke-Git -Root $Root -AllowFailure -Arguments 'rev-parse', '--verify', '--quiet', 'refs/borderline/evidence')
     $parent = @()
     if ($global:GitExit -eq 0) {
-        $chain = [int]@(Invoke-Git -Root $Root -Arguments 'rev-list', '--count', $last[-1])[-1]
+        $chain = [int](Read-Git $Root 'rev-list', '--count', $last[-1])
         if ($chain -lt $EvidenceChain) { $parent = @('-p', $last[-1]) }
     }
-    $commit = @(Invoke-Git -Root $Root -Environment $e -Arguments (@('commit-tree', $tree, '-m', $Message) + $parent))[-1]
+    $commit = Read-Git $Root (@('commit-tree', $tree, '-m', $Message) + $parent) $e
     foreach ($wait in 0, 5, 20) {
         if ($wait) { Start-Sleep -Seconds $wait }
         $out = Invoke-Git -Root $Root -AllowFailure -Arguments 'push', '--quiet', '--force', 'origin', "${commit}:refs/heads/evidence"

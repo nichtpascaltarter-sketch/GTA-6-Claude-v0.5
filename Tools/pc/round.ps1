@@ -110,9 +110,9 @@ function Invoke-Job {
 
 try {
     $root = Get-ProjectRoot
-    $before = (Invoke-Git -Root $root -Arguments 'rev-parse', 'HEAD:Tools/pc')[0]
+    $before = Read-Git $root 'rev-parse', 'HEAD:Tools/pc'
     $commit = Update-Dev $root
-    $after = (Invoke-Git -Root $root -Arguments 'rev-parse', 'HEAD:Tools/pc')[0]
+    $after = Read-Git $root 'rev-parse', 'HEAD:Tools/pc'
     if ($before -ne $after) { Write-Note 'new scripts from dev'; exit 10 }
     if (Test-Path -LiteralPath (Join-Path $root 'STOP.txt')) { exit 20 }
     Initialize-Evidence $root
