@@ -16,7 +16,9 @@
 #include <windows.h>
 #include <shellapi.h>
 #include "../../src/platform/update_logic.cpp"
+#include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -112,6 +114,20 @@ static int fakeGame(const std::wstring& self) {
         Sleep(10);
     }
     return (int)number("exit=");
+}
+
+// Makes the copy of this test a window program, as the real game is one: Windows gives a console program a visible console
+// window of its own, which Neon Tide would take for the game's window
+static bool makeWindowProgram(const std::wstring& exe) {
+    std::string b = readFile(exe);
+    DWORD pe = 0;
+    if (b.size() < 0x40) return false;
+    std::memcpy(&pe, &b[0x3C], sizeof(pe));
+    size_t at = pe + sizeof(DWORD) + sizeof(IMAGE_FILE_HEADER) + offsetof(IMAGE_OPTIONAL_HEADER64, Subsystem);
+    WORD subsystem = IMAGE_SUBSYSTEM_WINDOWS_GUI;
+    if (at + sizeof(subsystem) > b.size()) return false;
+    std::memcpy(&b[at], &subsystem, sizeof(subsystem));
+    return writeFile(exe, b);
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -346,7 +362,7 @@ static int realMain() {
     for (const wchar_t* d : {L"", L"\\data", L"\\data\\Borderline", L"\\data\\updates", L"\\Builds", L"\\Builds\\Latest", L"\\Builds\\Latest\\Borderline",
                              L"\\Builds\\Latest\\Borderline\\Content", L"\\Builds\\Latest\\Borderline\\Content\\Paks"})
         CreateDirectoryW((rig.dir + d).c_str(), nullptr);
-    EXPECT(exists(rig.neon) && CopyFileW(self.c_str(), (rig.build + L"\\Borderline.exe").c_str(), FALSE));
+    EXPECT(exists(rig.neon) && CopyFileW(self.c_str(), (rig.build + L"\\Borderline.exe").c_str(), FALSE) && makeWindowProgram(rig.build + L"\\Borderline.exe"));
     EXPECT(writeFile(rig.build + L"\\Borderline\\Content\\Paks\\a.pak", "12345"));
     std::string bytes = readFile(rig.build + L"\\Borderline.exe");
     PortableSha256 h;
